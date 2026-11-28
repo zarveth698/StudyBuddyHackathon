@@ -1,0 +1,873 @@
+import type { User } from 'firebase/auth';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { deleteObject, getBytes, ref, uploadBytesResumable } from 'firebase/storage';
+import type {
+  ChapterSummary,
+  ChatMessageItem,
+  CitationRef,
+  DocumentChapter,
+  ExtractedPage,
+  FlashcardItem,
+  ImportantTopicItem,
+  KeyConcept,
+  ProcessingStatus,
+  QuestionGradingResult,
+  QuizAnswerEntry,
+  QuizDifficulty,
+  QuizQuestion,
+  StudyDocument,
+  StudyQuiz,
+  UserProfile,
+  WeakTopicRecord,
+} from '../types.ts';
+import { db, handleFirestoreError, OperationType, storage } from './firebase.ts';
+import { getCachedPdfBytes, removeCachedPdfBytes, setCachedPdfBytes } from './pdfCache.ts';
+
+export async function ensureUserProfile(user: User): Promise<UserProfile> {
+  const userPath = `users/${user.uid}`;
+  const userRef = doc(db, 'users', user.uid);
+  try {
+    const snap = await getDoc(userRef);
+    if (snap.exists()) {
+      const existing = snap.data() as UserProfile;
+      await updateDoc(userRef, {
+        displayName: (user.displayName || existing.displayName || 'Student').slice(0, 120),
+        photoURL: (user.photoURL || existing.photoURL || '').slice(0, 512),
+        updatedAt: serverTimestamp(),
+      });
+      return existing;
+    }
+
+    const freshProfile = {
+      uid: user.uid,
+      displayName: (user.displayName || 'Student').slice(0, 120),
+      email: (user.email || '').slice(0, 254),
+      photoURL: (user.photoURL || '').slice(0, 512),
+      weakTopics: [] as WeakTopicRecord[],
+      totalQuizzesCompleted: 0,
+      averageScore: 0,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    await setDoc(userRef, freshProfile);
+    return {
+      ...freshProfile,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, userPath);
+  }
+}
+
+export function subscribeUserProfile(
+  uid: string,
+  onData: (profile: UserProfile | null) => void,
+  onError: (err: Error) => void
+) {
+  const path = `users/${uid}`;
+  return onSnapshot(
+    doc(db, 'users', uid),
+    (snap) => {
+      onData(snap.exists() ? (snap.data() as UserProfile) : null);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.GET, path);
+      } catch (wrapped) {
+        onError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export function subscribeDocuments(
+  uid: string,
+  onData: (docs: StudyDocument[]) => void,
+  onError: (err: Error) => void
+) {
+  const path = `users/${uid}/documents`;
+  const q = query(
+    collection(db, 'users', uid, 'documents'),
+    where('userId', '==', uid),
+    orderBy('createdAt', 'desc')
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items = snapshot.docs.map((d) => ({
+        ...(d.data() as Omit<StudyDocument, 'id'>),
+        id: d.id,
+      }));
+      onData(items);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export function subscribeQuizzes(
+  uid: string,
+  onData: (quizzes: StudyQuiz[]) => void,
+  onError: (err: Error) => void
+) {
+  const path = `users/${uid}/quizzes`;
+  const q = query(
+    collection(db, 'users', uid, 'quizzes'),
+    where('userId', '==', uid),
+    orderBy('createdAt', 'desc')
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items = snapshot.docs.map((d) => ({
+        ...(d.data() as Omit<StudyQuiz, 'id'>),
+        id: d.id,
+      }));
+      onData(items);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export function subscribeFlashcards(
+  uid: string,
+  docId: string,
+  onData: (cards: FlashcardItem[]) => void,
+  onError: (err: Error) => void
+) {
+  const path = `users/${uid}/documents/${docId}/flashcards`;
+  const q = query(
+    collection(db, 'users', uid, 'documents', docId, 'flashcards'),
+    where('userId', '==', uid),
+    where('documentId', '==', docId),
+    orderBy('createdAt', 'asc')
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items = snapshot.docs.map((d) => ({
+        ...(d.data() as Omit<FlashcardItem, 'id'>),
+        id: d.id,
+      }));
+      onData(items);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export function subscribeChatMessages(
+  uid: string,
+  docId: string,
+  onData: (messages: ChatMessageItem[]) => void,
+  onError: (err: Error) => void
+) {
+  const path = `users/${uid}/documents/${docId}/chatMessages`;
+  const q = query(
+    collection(db, 'users', uid, 'documents', docId, 'chatMessages'),
+    where('userId', '==', uid),
+    where('documentId', '==', docId),
+    orderBy('createdAt', 'asc')
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items = snapshot.docs.map((d) => ({
+        ...(d.data() as Omit<ChatMessageItem, 'id'>),
+        id: d.id,
+      }));
+      onData(items);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export async function createStudyDocumentRecord(params: {
+  uid: string;
+  docId: string;
+  title: string;
+  fileName: string;
+  fileSizeBytes: number;
+  pageCount: number;
+  storagePath: string;
+  processingStatus: ProcessingStatus;
+}) {
+  const path = `users/${params.uid}/documents/${params.docId}`;
+  try {
+    await setDoc(doc(db, 'users', params.uid, 'documents', params.docId), {
+      userId: params.uid,
+      title: params.title.slice(0, 200),
+      fileName: params.fileName.slice(0, 255),
+      fileSizeBytes: params.fileSizeBytes,
+      pageCount: params.pageCount,
+      chunkCount: 0,
+      storagePath: params.storagePath.slice(0, 512),
+      processingStatus: params.processingStatus,
+      errorMessage: '',
+      chapters: [],
+      keyConcepts: [],
+      shortSummary: '',
+      detailedSummary: '',
+      chapterSummaries: [],
+      importantTopics: [],
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateDocumentStatus(
+  uid: string,
+  docId: string,
+  fields: {
+    processingStatus: ProcessingStatus;
+    errorMessage?: string;
+    chunkCount?: number;
+    storagePath?: string;
+  }
+) {
+  const path = `users/${uid}/documents/${docId}`;
+  try {
+    const payload: Record<string, unknown> = {
+      processingStatus: fields.processingStatus,
+      errorMessage: (fields.errorMessage ?? '').slice(0, 500),
+      updatedAt: serverTimestamp(),
+    };
+    if (typeof fields.chunkCount === 'number') payload.chunkCount = fields.chunkCount;
+    if (typeof fields.storagePath === 'string') payload.storagePath = fields.storagePath;
+    await updateDoc(doc(db, 'users', uid, 'documents', docId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function saveDocumentAnalysis(
+  uid: string,
+  docId: string,
+  analysis: {
+    chapters: DocumentChapter[];
+    keyConcepts: KeyConcept[];
+    importantTopics: ImportantTopicItem[];
+  }
+) {
+  const path = `users/${uid}/documents/${docId}`;
+  try {
+    await updateDoc(doc(db, 'users', uid, 'documents', docId), {
+      processingStatus: 'ready',
+      errorMessage: '',
+      chapters: analysis.chapters,
+      keyConcepts: analysis.keyConcepts,
+      importantTopics: analysis.importantTopics,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function saveDocumentSummaries(
+  uid: string,
+  docId: string,
+  summaries: {
+    shortSummary: string;
+    detailedSummary: string;
+    chapterSummaries: ChapterSummary[];
+  }
+) {
+  const path = `users/${uid}/documents/${docId}`;
+  try {
+    await updateDoc(doc(db, 'users', uid, 'documents', docId), {
+      shortSummary: summaries.shortSummary.slice(0, 15000),
+      detailedSummary: summaries.detailedSummary.slice(0, 45000),
+      chapterSummaries: summaries.chapterSummaries.slice(0, 100),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function saveExtractedPageChunks(
+  uid: string,
+  docId: string,
+  pages: ExtractedPage[]
+): Promise<number> {
+  // Split into safe chunks (~12 pages or <= 320 KB per Firestore doc)
+  const chunks: ExtractedPage[][] = [];
+  let current: ExtractedPage[] = [];
+  let currentBytes = 0;
+
+  for (const page of pages) {
+    const trimmedText = page.text.slice(0, 45000);
+    const pageBytes = trimmedText.length + 200;
+    if (current.length > 0 && (current.length >= 15 || currentBytes + pageBytes > 320000)) {
+      chunks.push(current);
+      current = [];
+      currentBytes = 0;
+    }
+    current.push({ ...page, text: trimmedText });
+    currentBytes += pageBytes;
+  }
+  if (current.length > 0) chunks.push(current);
+
+  const path = `users/${uid}/documents/${docId}/pageChunks`;
+  try {
+    const existingSnap = await getDocs(
+      query(
+        collection(db, 'users', uid, 'documents', docId, 'pageChunks'),
+        where('userId', '==', uid),
+        where('documentId', '==', docId)
+      )
+    );
+    for (const existingDoc of existingSnap.docs) {
+      await deleteDoc(existingDoc.ref);
+    }
+
+    for (let i = 0; i < chunks.length; i++) {
+      const chunkPages = chunks[i];
+      const chunkId = `chunk_${String(i).padStart(4, '0')}`;
+      await setDoc(doc(db, 'users', uid, 'documents', docId, 'pageChunks', chunkId), {
+        userId: uid,
+        documentId: docId,
+        chunkIndex: i,
+        startPage: chunkPages[0].pageNumber,
+        endPage: chunkPages[chunkPages.length - 1].pageNumber,
+        pages: chunkPages,
+        createdAt: serverTimestamp(),
+      });
+    }
+    return chunks.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function loadAllDocumentPages(
+  uid: string,
+  docId: string
+): Promise<ExtractedPage[]> {
+  const path = `users/${uid}/documents/${docId}/pageChunks`;
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'documents', docId, 'pageChunks'),
+      where('userId', '==', uid),
+      where('documentId', '==', docId),
+      orderBy('chunkIndex', 'asc')
+    );
+    const snap = await getDocs(q);
+    const allPages: ExtractedPage[] = [];
+    for (const d of snap.docs) {
+      const chunk = d.data() as { pages?: ExtractedPage[] };
+      if (Array.isArray(chunk.pages)) {
+        allPages.push(...chunk.pages);
+      }
+    }
+    return allPages.sort((a, b) => a.pageNumber - b.pageNumber);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+let storageKnownUnavailable = false;
+
+function uint8ArrayToBase64(bytes: Uint8Array): string {
+  const chunkSize = 0x8000;
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const slice = bytes.subarray(i, i + chunkSize);
+    parts.push(String.fromCharCode(...slice));
+  }
+  return btoa(parts.join(''));
+}
+
+function base64ToUint8Array(base64: string): Uint8Array {
+  const bin = atob(base64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    out[i] = bin.charCodeAt(i);
+  }
+  return out;
+}
+
+export async function savePdfBinaryChunksToFirestore(
+  uid: string,
+  docId: string,
+  fileBytes: Uint8Array,
+  onProgress?: (percent: number) => void
+): Promise<string> {
+  const rawChunkSize = 420 * 1024; // ~560 KB base64 (< 700 KB rule & 1 MB Firestore cap)
+  const totalChunks = Math.max(1, Math.ceil(fileBytes.length / rawChunkSize));
+  const path = `users/${uid}/documents/${docId}/pdfBinaryChunks`;
+
+  try {
+    const existingSnap = await getDocs(
+      query(
+        collection(db, 'users', uid, 'documents', docId, 'pdfBinaryChunks'),
+        where('userId', '==', uid),
+        where('documentId', '==', docId)
+      )
+    );
+    for (const existingDoc of existingSnap.docs) {
+      await deleteDoc(existingDoc.ref);
+    }
+
+    for (let i = 0; i < totalChunks; i++) {
+      const start = i * rawChunkSize;
+      const end = Math.min(fileBytes.length, start + rawChunkSize);
+      const slice = fileBytes.subarray(start, end);
+      const chunkId = `bin_${String(i).padStart(4, '0')}`;
+      await setDoc(doc(db, 'users', uid, 'documents', docId, 'pdfBinaryChunks', chunkId), {
+        userId: uid,
+        documentId: docId,
+        chunkIndex: i,
+        totalChunks,
+        dataBase64: uint8ArrayToBase64(slice),
+        createdAt: serverTimestamp(),
+      });
+      onProgress?.(Math.round(((i + 1) / totalChunks) * 100));
+    }
+    return 'firestore://pdfBinaryChunks';
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function loadPdfBinaryChunksFromFirestore(
+  uid: string,
+  docId: string
+): Promise<Uint8Array> {
+  const path = `users/${uid}/documents/${docId}/pdfBinaryChunks`;
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'documents', docId, 'pdfBinaryChunks'),
+      where('userId', '==', uid),
+      where('documentId', '==', docId),
+      orderBy('chunkIndex', 'asc')
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) {
+      throw new Error('Original PDF binary chunks were not found in cloud storage.');
+    }
+    const decodedChunks = snap.docs.map((d) => {
+      const data = d.data() as { dataBase64: string };
+      return base64ToUint8Array(data.dataBase64);
+    });
+    const totalLen = decodedChunks.reduce((sum, c) => sum + c.length, 0);
+    const combined = new Uint8Array(totalLen);
+    let offset = 0;
+    for (const chunk of decodedChunks) {
+      combined.set(chunk, offset);
+      offset += chunk.length;
+    }
+    return combined;
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('Original PDF binary chunks')) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+async function tryFirebaseStorageUpload(
+  uid: string,
+  docId: string,
+  fileBytes: Uint8Array,
+  onProgress?: (percent: number) => void
+): Promise<string> {
+  const storagePath = `users/${uid}/documents/${docId}/source.pdf`;
+  const storageRef = ref(storage, storagePath);
+
+  await new Promise<void>((resolve, reject) => {
+    const task = uploadBytesResumable(storageRef, fileBytes, {
+      contentType: 'application/pdf',
+      customMetadata: {
+        userId: uid,
+        documentId: docId,
+      },
+    });
+
+    let madeProgress = false;
+    let settled = false;
+    const stallTimer = setTimeout(() => {
+      if (!madeProgress && !settled) {
+        settled = true;
+        try {
+          task.cancel();
+        } catch {
+          // ignore cancel errors
+        }
+        reject(new Error('STORAGE_STALLED_AT_ZERO'));
+      }
+    }, 4000);
+
+    task.on(
+      'state_changed',
+      (snapshot) => {
+        if (snapshot.bytesTransferred > 0) {
+          madeProgress = true;
+          clearTimeout(stallTimer);
+        }
+        if (snapshot.totalBytes > 0) {
+          const pct = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
+          onProgress?.(pct);
+        }
+      },
+      (error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(stallTimer);
+        reject(new Error(error?.message || 'Firebase Storage upload failed.'));
+      },
+      () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(stallTimer);
+        resolve();
+      }
+    );
+  });
+
+  return storagePath;
+}
+
+export async function uploadPdfToFirebaseStorage(
+  uid: string,
+  docId: string,
+  fileBytes: Uint8Array,
+  onProgress?: (percent: number) => void
+): Promise<string> {
+  let finalPath: string;
+  if (!storageKnownUnavailable) {
+    try {
+      finalPath = await tryFirebaseStorageUpload(uid, docId, fileBytes, onProgress);
+    } catch {
+      // Storage bucket unprovisioned / CORS blocked / stalled at 0%: fall back to Firestore binary chunks
+      storageKnownUnavailable = true;
+      onProgress?.(0);
+      finalPath = await savePdfBinaryChunksToFirestore(uid, docId, fileBytes, onProgress);
+    }
+  } else {
+    finalPath = await savePdfBinaryChunksToFirestore(uid, docId, fileBytes, onProgress);
+  }
+
+  // Warm local IndexedDB cache for immediate preview rendering
+  await setCachedPdfBytes(uid, docId, fileBytes);
+  return finalPath;
+}
+
+export async function fetchPdfBytesWithCloudFallback(
+  uid: string,
+  docId: string,
+  storagePath: string
+): Promise<{ bytes: Uint8Array; source: 'cache' | 'cloud' }> {
+  const cached = await getCachedPdfBytes(uid, docId);
+  if (cached && cached.length > 0) {
+    return { bytes: cached, source: 'cache' };
+  }
+
+  let bytes: Uint8Array;
+  if (storagePath === 'firestore://pdfBinaryChunks') {
+    bytes = await loadPdfBinaryChunksFromFirestore(uid, docId);
+  } else {
+    try {
+      const resolvedPath = storagePath || `users/${uid}/documents/${docId}/source.pdf`;
+      const buffer = await getBytes(ref(storage, resolvedPath));
+      bytes = new Uint8Array(buffer);
+    } catch {
+      bytes = await loadPdfBinaryChunksFromFirestore(uid, docId);
+    }
+  }
+
+  await setCachedPdfBytes(uid, docId, bytes);
+  return { bytes, source: 'cloud' };
+}
+
+export async function createStudyQuiz(params: {
+  uid: string;
+  quizId: string;
+  documentId: string;
+  documentTitle: string;
+  difficulty: QuizDifficulty;
+  effectiveDifficulty: 'easy' | 'medium' | 'hard';
+  targetedWeakTopics: string[];
+  questions: QuizQuestion[];
+}) {
+  const path = `users/${params.uid}/quizzes/${params.quizId}`;
+  try {
+    await setDoc(doc(db, 'users', params.uid, 'quizzes', params.quizId), {
+      userId: params.uid,
+      documentId: params.documentId,
+      documentTitle: params.documentTitle.slice(0, 200),
+      difficulty: params.difficulty,
+      effectiveDifficulty: params.effectiveDifficulty,
+      targetedWeakTopics: params.targetedWeakTopics.slice(0, 20),
+      status: 'in_progress',
+      questions: params.questions,
+      answers: [],
+      gradingResults: [],
+      scorePercent: 0,
+      totalEarned: 0,
+      totalPossible: params.questions.length,
+      weakTopicsDetected: [],
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function saveQuizGradingOutcome(params: {
+  uid: string;
+  quizId: string;
+  answers: QuizAnswerEntry[];
+  gradingResults: QuestionGradingResult[];
+  status: 'pending_retry' | 'completed';
+  scorePercent: number;
+  totalEarned: number;
+  totalPossible: number;
+  weakTopicsDetected: string[];
+}) {
+  const path = `users/${params.uid}/quizzes/${params.quizId}`;
+  try {
+    await updateDoc(doc(db, 'users', params.uid, 'quizzes', params.quizId), {
+      answers: params.answers,
+      gradingResults: params.gradingResults,
+      status: params.status,
+      scorePercent: params.scorePercent,
+      totalEarned: params.totalEarned,
+      totalPossible: params.totalPossible,
+      weakTopicsDetected: params.weakTopicsDetected.slice(0, 30),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function recordQuizAnalyticsToUserProfile(params: {
+  uid: string;
+  documentId: string;
+  documentTitle: string;
+  questions: QuizQuestion[];
+  gradingResults: QuestionGradingResult[];
+  allCompletedQuizzes: StudyQuiz[];
+  currentQuizScorePercent: number;
+}) {
+  const userPath = `users/${params.uid}`;
+  const userRef = doc(db, 'users', params.uid);
+  try {
+    const snap = await getDoc(userRef);
+    const existing = snap.exists() ? (snap.data() as UserProfile) : null;
+    const existingWeak = Array.isArray(existing?.weakTopics) ? [...existing.weakTopics] : [];
+
+    const map = new Map<string, WeakTopicRecord>();
+    for (const item of existingWeak) {
+      map.set(`${item.documentId}::${item.topic}`, item);
+    }
+
+    const nowIso = new Date().toISOString();
+    for (const q of params.questions) {
+      const res = params.gradingResults.find((r) => r.questionId === q.id);
+      if (!res || res.gradingStatus !== 'graded') continue;
+      const key = `${params.documentId}::${q.topic}`;
+      const prev = map.get(key) ?? {
+        topic: q.topic.slice(0, 120),
+        documentId: params.documentId,
+        documentTitle: params.documentTitle.slice(0, 160),
+        attempts: 0,
+        correctCount: 0,
+        accuracy: 100,
+        lastPracticedAt: nowIso,
+      };
+      const attempts = prev.attempts + 1;
+      const correctCount = Number((prev.correctCount + res.earned).toFixed(2));
+      const accuracy = Math.round((correctCount / attempts) * 100);
+      map.set(key, {
+        ...prev,
+        attempts,
+        correctCount,
+        accuracy,
+        lastPracticedAt: nowIso,
+      });
+    }
+
+    const updatedWeak = [...map.values()]
+      .sort((a, b) => a.accuracy - b.accuracy || b.attempts - a.attempts)
+      .slice(0, 50);
+
+    const completedCount = params.allCompletedQuizzes.length + 1;
+    const sumScores =
+      params.allCompletedQuizzes.reduce((s, q) => s + q.scorePercent, 0) +
+      params.currentQuizScorePercent;
+    const averageScore = Math.round(sumScores / completedCount);
+
+    await updateDoc(userRef, {
+      weakTopics: updatedWeak,
+      totalQuizzesCompleted: completedCount,
+      averageScore,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, userPath);
+  }
+}
+
+export async function saveGeneratedFlashcards(
+  uid: string,
+  docId: string,
+  cards: Array<{ front: string; back: string; topic: string; pageRef: number }>
+) {
+  const path = `users/${uid}/documents/${docId}/flashcards`;
+  try {
+    const batch = writeBatch(db);
+    cards.forEach((c, idx) => {
+      const cardId = `card_${Date.now()}_${idx}`;
+      const cardRef = doc(db, 'users', uid, 'documents', docId, 'flashcards', cardId);
+      batch.set(cardRef, {
+        userId: uid,
+        documentId: docId,
+        front: c.front.slice(0, 1000),
+        back: c.back.slice(0, 3000),
+        topic: c.topic.slice(0, 160),
+        pageRef: c.pageRef,
+        masteryStatus: 'unseen',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function updateFlashcardMastery(
+  uid: string,
+  docId: string,
+  cardId: string,
+  masteryStatus: 'unseen' | 'learning' | 'mastered'
+) {
+  const path = `users/${uid}/documents/${docId}/flashcards/${cardId}`;
+  try {
+    await updateDoc(doc(db, 'users', uid, 'documents', docId, 'flashcards', cardId), {
+      masteryStatus,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function saveChatMessage(params: {
+  uid: string;
+  docId: string;
+  messageId: string;
+  role: 'user' | 'assistant';
+  content: string;
+  citations: CitationRef[];
+  grounded: boolean;
+}) {
+  const path = `users/${params.uid}/documents/${params.docId}/chatMessages/${params.messageId}`;
+  try {
+    await setDoc(
+      doc(db, 'users', params.uid, 'documents', params.docId, 'chatMessages', params.messageId),
+      {
+        userId: params.uid,
+        documentId: params.docId,
+        role: params.role,
+        content: params.content.slice(0, 25000),
+        citations: params.citations.slice(0, 30),
+        grounded: params.grounded,
+        createdAt: serverTimestamp(),
+      }
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteStudyDocumentFull(uid: string, docItem: StudyDocument) {
+  const docPath = `users/${uid}/documents/${docItem.id}`;
+  try {
+    // 1. Delete Storage file if stored in Firebase Storage
+    if (docItem.storagePath && !docItem.storagePath.startsWith('firestore://')) {
+      try {
+        await deleteObject(ref(storage, docItem.storagePath));
+      } catch {
+        // Storage object may not exist if upload failed early
+      }
+    }
+
+    // 2. Delete subcollections (pageChunks, pdfBinaryChunks, flashcards, chatMessages)
+    for (const subName of ['pageChunks', 'pdfBinaryChunks', 'flashcards', 'chatMessages'] as const) {
+      const subQ = query(
+        collection(db, 'users', uid, 'documents', docItem.id, subName),
+        where('userId', '==', uid),
+        where('documentId', '==', docItem.id)
+      );
+      const snap = await getDocs(subQ);
+      for (const d of snap.docs) {
+        await deleteDoc(d.ref);
+      }
+    }
+
+    // 3. Delete quizzes linked to this document
+    const quizQ = query(
+      collection(db, 'users', uid, 'quizzes'),
+      where('userId', '==', uid),
+      where('documentId', '==', docItem.id)
+    );
+    const quizSnap = await getDocs(quizQ);
+    for (const qDoc of quizSnap.docs) {
+      await deleteDoc(qDoc.ref);
+    }
+
+    // 4. Delete the document record itself
+    await deleteDoc(doc(db, 'users', uid, 'documents', docItem.id));
+
+    // 5. Clear optional IndexedDB local cache
+    await removeCachedPdfBytes(uid, docItem.id);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, docPath);
+  }
+}

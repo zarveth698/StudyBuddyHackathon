@@ -1,0 +1,245 @@
+import { AlertCircle, Loader2, MessageSquare, Send, ShieldCheck } from 'lucide-react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { saveChatMessage, subscribeChatMessages } from '../services/firestoreSync.ts';
+import { streamPdfChat } from '../services/studyApi.ts';
+import type { ChatMessageItem, CitationRef, ExtractedPage, StudyDocument } from '../types.ts';
+
+interface ChatWithPdfTabProps {
+  uid: string;
+  document: StudyDocument;
+  pages: ExtractedPage[];
+  onJumpToPage: (page: number) => void;
+}
+
+export function ChatWithPdfTab({
+  uid,
+  document,
+  pages,
+  onJumpToPage,
+}: ChatWithPdfTabProps) {
+  const [messages, setMessages] = useState<ChatMessageItem[]>([]);
+  const [question, setQuestion] = useState('');
+  const [streamingText, setStreamingText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const unsub = subscribeChatMessages(
+      uid,
+      document.id,
+      (list) => setMessages(list),
+      (err) => setErrorMsg(err.message)
+    );
+    return () => unsub();
+  }, [uid, document.id]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages.length, streamingText]);
+
+  async function handleSend(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = question.trim();
+    if (!trimmed || sending || pages.length === 0) return;
+
+    setQuestion('');
+    setErrorMsg(null);
+    setSending(true);
+    setStreamingText('');
+
+    const userMsgId = `msg_${Date.now()}_u`;
+    try {
+      await saveChatMessage({
+        uid,
+        docId: document.id,
+        messageId: userMsgId,
+        role: 'user',
+        content: trimmed,
+        citations: [],
+        grounded: true,
+      });
+
+      let accumulated = '';
+      const history = messages.slice(-6).map((m) => ({
+        role: m.role,
+        content: m.content,
+      }));
+
+      const { citations, grounded } = await streamPdfChat({
+        title: document.title,
+        pages,
+        question: trimmed,
+        history,
+        onChunk: (chunk) => {
+          accumulated += chunk;
+          setStreamingText(accumulated);
+        },
+      });
+
+      const assistantMsgId = `msg_${Date.now()}_a`;
+      await saveChatMessage({
+        uid,
+        docId: document.id,
+        messageId: assistantMsgId,
+        role: 'assistant',
+        content: accumulated || 'This information was not found in the uploaded document.',
+        citations,
+        grounded,
+      });
+      setStreamingText('');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not complete PDF chat request.');
+    } finally {
+      setSending(false);
+    }
+  }
+
+  function renderTextWithCitations(text: string) {
+    const parts = text.split(/(\[Pages?\s+\d+(?:\s*[-–]\s*\d+)?\])/gi);
+    return parts.map((part, i) => {
+      const match = part.match(/^\[Pages?\s+(\d+)/i);
+      if (match) {
+        const pageNum = Number(match[1]);
+        return (
+          <button
+            key={i}
+            type="button"
+            onClick={() => onJumpToPage(pageNum)}
+            className="inline-flex items-center px-1.5 py-0.5 mx-0.5 text-xs font-mono tabular-nums font-medium text-[#6D28D9] bg-violet-50 hover:bg-violet-100 rounded border border-violet-200 transition-colors"
+          >
+            {part}
+          </button>
+        );
+      }
+      return <Fragment key={i}>{part}</Fragment>;
+    });
+  }
+
+  return (
+    <div className="flex flex-col h-full min-h-[460px]">
+      <div className="pb-3 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900 font-display">
+            Chat with PDF
+          </h2>
+          <p className="text-xs text-slate-500">
+            Answers are strictly grounded in this PDF with clickable page references
+          </p>
+        </div>
+        <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500">
+          <ShieldCheck className="w-4 h-4 text-emerald-600" />
+          <span>Grounded mode</span>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto py-4 space-y-4">
+        {messages.length === 0 && !streamingText ? (
+          <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-3 my-4">
+            <MessageSquare className="w-7 h-7 text-slate-400 mx-auto" />
+            <div className="text-sm font-semibold text-slate-900">
+              Ask anything about &ldquo;{document.title}&rdquo;
+            </div>
+            <p className="text-xs text-slate-500 max-w-md mx-auto">
+              Every response cites specific PDF pages. Questions outside the document are clearly flagged rather than guessed.
+            </p>
+            <div className="flex flex-wrap justify-center gap-2 pt-2">
+              {[
+                'What are the main arguments in this document?',
+                'List the key formulas or definitions with page numbers.',
+              ].map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => setQuestion(suggestion)}
+                  className="text-xs px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition-colors"
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          messages.map((msg) => (
+            <div
+              key={msg.id}
+              className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+            >
+              <div
+                className={`max-w-[88%] rounded-xl px-4 py-3 text-sm leading-relaxed space-y-2 ${
+                  msg.role === 'user'
+                    ? 'bg-[#0B1528] text-white'
+                    : 'bg-white border border-slate-200 text-slate-800'
+                }`}
+              >
+                <div className="whitespace-pre-wrap">
+                  {msg.role === 'assistant'
+                    ? renderTextWithCitations(msg.content)
+                    : msg.content}
+                </div>
+
+                {msg.role === 'assistant' && !msg.grounded && (
+                  <div className="pt-2 border-t border-slate-100 text-xs text-amber-700 font-medium">
+                    Not found in uploaded document
+                  </div>
+                )}
+
+                {msg.role === 'assistant' && msg.citations.length > 0 && (
+                  <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <span>Referenced pages:</span>
+                    {msg.citations.map((c: CitationRef) => (
+                      <button
+                        key={c.page}
+                        type="button"
+                        onClick={() => onJumpToPage(c.page)}
+                        className="font-mono tabular-nums text-[#1E3A8A] hover:text-[#6D28D9] hover:underline"
+                      >
+                        Page {c.page}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ))
+        )}
+
+        {streamingText && (
+          <div className="flex justify-start">
+            <div className="max-w-[88%] rounded-xl px-4 py-3 text-sm leading-relaxed bg-white border border-slate-200 text-slate-800 whitespace-pre-wrap">
+              {renderTextWithCitations(streamingText)}
+            </div>
+          </div>
+        )}
+
+        <div ref={bottomRef} />
+      </div>
+
+      {errorMsg && (
+        <div className="mb-3 p-3 rounded-lg border border-red-200 bg-red-50 text-xs text-red-800 flex items-start gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSend} className="pt-3 border-t border-slate-200 flex gap-2">
+        <input
+          type="text"
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          disabled={sending || pages.length === 0}
+          placeholder="Ask a question about this PDF..."
+          className="flex-1 px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-violet-600 disabled:opacity-60"
+        />
+        <button
+          type="submit"
+          disabled={sending || !question.trim() || pages.length === 0}
+          className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap"
+        >
+          {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+          Ask
+        </button>
+      </form>
+    </div>
+  );
+}

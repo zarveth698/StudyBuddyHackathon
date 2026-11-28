@@ -1,0 +1,407 @@
+import { AlertCircle, CheckCircle2, FileUp, Loader2, RefreshCw, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import {
+  createStudyDocumentRecord,
+  saveDocumentAnalysis,
+  saveExtractedPageChunks,
+  updateDocumentStatus,
+  uploadPdfToFirebaseStorage,
+} from '../services/firestoreSync.ts';
+import {
+  extractPdfPages,
+  validatePdfFileMetadata,
+} from '../services/pdfProcessor.ts';
+import { requestDocumentAnalysis } from '../services/studyApi.ts';
+import type { ExtractedPage } from '../types.ts';
+
+type UploadStage =
+  | 'idle'
+  | 'validating'
+  | 'extracting'
+  | 'uploading'
+  | 'indexing'
+  | 'analyzing'
+  | 'complete'
+  | 'error';
+
+interface UploadPdfModalProps {
+  open: boolean;
+  uid: string;
+  onClose: () => void;
+  onUploaded: (docId: string) => void;
+}
+
+export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModalProps) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const [stage, setStage] = useState<UploadStage>('idle');
+  const [statusNote, setStatusNote] = useState('');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [warningMsg, setWarningMsg] = useState<string | null>(null);
+  const [extractProgress, setExtractProgress] = useState({ current: 0, total: 0 });
+  const [uploadPercent, setUploadPercent] = useState(0);
+
+  // Retained context for step-level retry on partial failure
+  const [pendingContext, setPendingContext] = useState<{
+    docId: string;
+    title: string;
+    fileName: string;
+    fileSizeBytes: number;
+    bytes: Uint8Array;
+    pageCount: number;
+    pages: ExtractedPage[];
+    storagePath?: string;
+    docRecordCreated?: boolean;
+    chunksSaved?: boolean;
+    failedStep: 'upload' | 'index' | 'analyze';
+  } | null>(null);
+
+  if (!open) return null;
+
+  function resetState() {
+    setStage('idle');
+    setStatusNote('');
+    setErrorMsg(null);
+    setWarningMsg(null);
+    setExtractProgress({ current: 0, total: 0 });
+    setUploadPercent(0);
+    setPendingContext(null);
+  }
+
+  async function processFile(file: File) {
+    setErrorMsg(null);
+    setWarningMsg(null);
+    setStage('validating');
+    setStatusNote('Checking PDF file format and size...');
+
+    const metaCheck = validatePdfFileMetadata({
+      name: file.name,
+      size: file.size,
+      type: file.type,
+    });
+    if (!metaCheck.valid) {
+      setStage('error');
+      setErrorMsg(metaCheck.error || 'Invalid PDF file.');
+      return;
+    }
+
+    let bytes: Uint8Array;
+    try {
+      const buffer = await file.arrayBuffer();
+      bytes = new Uint8Array(buffer);
+    } catch {
+      setStage('error');
+      setErrorMsg('Unable to read the selected file from your device.');
+      return;
+    }
+
+    setStage('extracting');
+    setStatusNote('Extracting text and page structure...');
+    let pageCount = 0;
+    let pages: ExtractedPage[] = [];
+    let isLikelyScanned = false;
+
+    try {
+      const extracted = await extractPdfPages(bytes, (current, total) => {
+        setExtractProgress({ current, total });
+      });
+      pageCount = extracted.pageCount;
+      pages = extracted.pages;
+      isLikelyScanned = extracted.isLikelyScanned;
+      await extracted.pdfProxy.cleanup();
+    } catch (err) {
+      setStage('error');
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Failed to parse PDF document.'
+      );
+      return;
+    }
+
+    if (isLikelyScanned) {
+      setWarningMsg(
+        'This PDF appears to be mostly scanned images with very little selectable text. AI answers will be limited to the readable text found.'
+      );
+    }
+
+    const docId = `doc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const cleanTitle = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim() || 'Study Material';
+
+    await runCloudPipeline({
+      docId,
+      title: cleanTitle.slice(0, 200),
+      fileName: file.name.slice(0, 255),
+      fileSizeBytes: file.size,
+      bytes,
+      pageCount,
+      pages,
+      docRecordCreated: false,
+      chunksSaved: false,
+      startAt: 'upload',
+    });
+  }
+
+  async function runCloudPipeline(ctx: {
+    docId: string;
+    title: string;
+    fileName: string;
+    fileSizeBytes: number;
+    bytes: Uint8Array;
+    pageCount: number;
+    pages: ExtractedPage[];
+    storagePath?: string;
+    docRecordCreated?: boolean;
+    chunksSaved?: boolean;
+    startAt: 'upload' | 'index' | 'analyze';
+  }) {
+    let storagePath = ctx.storagePath || '';
+    let docRecordCreated = Boolean(ctx.docRecordCreated);
+    let chunksSaved = Boolean(ctx.chunksSaved);
+
+    try {
+      if (!docRecordCreated) {
+        await createStudyDocumentRecord({
+          uid,
+          docId: ctx.docId,
+          title: ctx.title,
+          fileName: ctx.fileName,
+          fileSizeBytes: ctx.fileSizeBytes,
+          pageCount: ctx.pageCount,
+          storagePath: '',
+          processingStatus: 'uploading',
+        });
+        docRecordCreated = true;
+      }
+
+      if (ctx.startAt === 'upload') {
+        setStage('uploading');
+        setStatusNote('Syncing PDF to your private cloud library...');
+        setUploadPercent(0);
+        storagePath = await uploadPdfToFirebaseStorage(uid, ctx.docId, ctx.bytes, (pct) => {
+          setUploadPercent(pct);
+        });
+        await updateDocumentStatus(uid, ctx.docId, {
+          processingStatus: 'indexing',
+          storagePath,
+        });
+      }
+
+      if (ctx.startAt === 'upload' || ctx.startAt === 'index') {
+        setStage('indexing');
+        setStatusNote('Saving extracted page index to Firestore...');
+        if (!chunksSaved) {
+          const chunkCount = await saveExtractedPageChunks(uid, ctx.docId, ctx.pages);
+          await updateDocumentStatus(uid, ctx.docId, {
+            processingStatus: 'analyzing',
+            chunkCount,
+            storagePath,
+          });
+          chunksSaved = true;
+        }
+      }
+
+      setStage('analyzing');
+      setStatusNote('Analyzing chapters, key concepts, and exam topics with Gemini...');
+      const analysis = await requestDocumentAnalysis(ctx.title, ctx.pages);
+      await saveDocumentAnalysis(uid, ctx.docId, analysis);
+
+      setStage('complete');
+      setStatusNote('Study workspace ready.');
+      setPendingContext(null);
+      setTimeout(() => {
+        onUploaded(ctx.docId);
+        resetState();
+        onClose();
+      }, 450);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Processing failed.';
+      let failedStep: 'upload' | 'index' | 'analyze' = 'upload';
+      if (!storagePath) {
+        failedStep = 'upload';
+      } else if (!chunksSaved) {
+        failedStep = 'index';
+      } else {
+        failedStep = 'analyze';
+      }
+
+      if (docRecordCreated) {
+        try {
+          await updateDocumentStatus(uid, ctx.docId, {
+            processingStatus: 'failed',
+            errorMessage: msg,
+          });
+        } catch {
+          // ignore secondary status error
+        }
+      }
+
+      setPendingContext({
+        ...ctx,
+        storagePath,
+        docRecordCreated,
+        chunksSaved,
+        failedStep,
+      });
+      setStage('error');
+      setErrorMsg(msg);
+    }
+  }
+
+  async function handleRetry() {
+    if (!pendingContext) return;
+    setErrorMsg(null);
+    await runCloudPipeline({
+      ...pendingContext,
+      startAt: pendingContext.failedStep,
+    });
+  }
+
+  const isBusy = ['validating', 'extracting', 'uploading', 'indexing', 'analyzing'].includes(stage);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60">
+      <div className="bg-white border border-slate-200 rounded-xl max-w-xl w-full p-6 space-y-5 shadow-xl">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900 font-display">
+              Upload Study Material
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              PDF up to 50 MB · Up to 500 pages · Synced securely to your cloud library
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (!isBusy) {
+                resetState();
+                onClose();
+              }
+            }}
+            disabled={isBusy}
+            aria-label="Close upload dialog"
+            className="p-1.5 text-slate-400 hover:text-slate-700 disabled:opacity-40 rounded-lg"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {stage === 'idle' || stage === 'error' ? (
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragOver(false);
+              const f = e.dataTransfer.files?.[0];
+              if (f) void processFile(f);
+            }}
+            className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors ${
+              dragOver
+                ? 'border-violet-600 bg-violet-50/60'
+                : 'border-slate-300 bg-slate-50 hover:border-slate-400'
+            }`}
+          >
+            <input
+              ref={inputRef}
+              type="file"
+              accept="application/pdf,.pdf"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void processFile(f);
+                e.target.value = '';
+              }}
+            />
+            <FileUp className="w-8 h-8 text-[#6D28D9] mx-auto mb-3" />
+            <p className="text-sm font-medium text-slate-900">
+              Drop your lecture notes or textbook PDF here
+            </p>
+            <p className="text-xs text-slate-500 mt-1 mb-4">
+              Selectable text PDFs work best for AI analysis, page citations, and quizzes
+            </p>
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              className="px-4 py-2 text-sm font-semibold text-white bg-[#0B1528] hover:bg-[#172554] rounded-lg transition-colors"
+            >
+              Choose PDF File
+            </button>
+          </div>
+        ) : (
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              {stage === 'complete' ? (
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+              ) : (
+                <Loader2 className="w-5 h-5 text-[#6D28D9] animate-spin shrink-0" />
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold text-slate-900">{statusNote}</div>
+                {stage === 'extracting' && extractProgress.total > 0 && (
+                  <div className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
+                    Page {extractProgress.current} of {extractProgress.total}
+                  </div>
+                )}
+                {stage === 'uploading' && (
+                  <div className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
+                    {uploadPercent}% synced to cloud
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-[#6D28D9] transition-all duration-200"
+                style={{
+                  width:
+                    stage === 'validating'
+                      ? '10%'
+                      : stage === 'extracting'
+                        ? `${15 + Math.round((extractProgress.current / Math.max(1, extractProgress.total)) * 30)}%`
+                        : stage === 'uploading'
+                          ? `${45 + Math.round(uploadPercent * 0.25)}%`
+                          : stage === 'indexing'
+                            ? '78%'
+                            : stage === 'analyzing'
+                              ? '90%'
+                              : '100%',
+                }}
+              />
+            </div>
+          </div>
+        )}
+
+        {warningMsg && (
+          <div className="p-3.5 rounded-lg border border-amber-200 bg-amber-50 text-xs text-amber-900">
+            {warningMsg}
+          </div>
+        )}
+
+        {errorMsg && (
+          <div className="p-4 rounded-lg border border-red-200 bg-red-50 space-y-3">
+            <div className="flex items-start gap-2.5 text-sm text-red-800">
+              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+            {pendingContext && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleRetry}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-red-700 hover:bg-red-800 rounded-md transition-colors"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Retry {pendingContext.failedStep === 'upload' ? 'Cloud Upload' : pendingContext.failedStep === 'index' ? 'Indexing' : 'AI Analysis'}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

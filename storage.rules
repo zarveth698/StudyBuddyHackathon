@@ -1,0 +1,26 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Global default-deny safety net
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Strict owner-only private study document storage
+    match /users/{userId}/documents/{docId}/{fileName} {
+      allow read, delete: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.uid == userId;
+
+      allow create, update: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.uid == userId
+        && fileName == 'source.pdf'
+        && request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 52428800
+        && request.resource.contentType == 'application/pdf';
+    }
+  }
+}

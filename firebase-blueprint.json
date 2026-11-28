@@ -1,0 +1,446 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated student profile and aggregated weak-topic metrics.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "weakTopics": {
+          "type": "array",
+          "description": "Tracked weak topics across documents (max 50)."
+        },
+        "totalQuizzesCompleted": {
+          "type": "number"
+        },
+        "averageScore": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "photoURL",
+        "weakTopics",
+        "totalQuizzesCompleted",
+        "averageScore",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudyDocument": {
+      "title": "StudyDocument",
+      "description": "Uploaded PDF study material metadata, AI analysis, summaries, and extracted exam topics.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "fileSizeBytes": {
+          "type": "number"
+        },
+        "pageCount": {
+          "type": "number"
+        },
+        "chunkCount": {
+          "type": "number"
+        },
+        "storagePath": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "processingStatus": {
+          "type": "string",
+          "enum": ["validating", "extracting", "uploading", "indexing", "analyzing", "ready", "failed"]
+        },
+        "errorMessage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "chapters": {
+          "type": "array"
+        },
+        "keyConcepts": {
+          "type": "array"
+        },
+        "shortSummary": {
+          "type": "string",
+          "maxLength": 15000
+        },
+        "detailedSummary": {
+          "type": "string",
+          "maxLength": 45000
+        },
+        "chapterSummaries": {
+          "type": "array"
+        },
+        "importantTopics": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "fileName",
+        "fileSizeBytes",
+        "pageCount",
+        "chunkCount",
+        "storagePath",
+        "processingStatus",
+        "errorMessage",
+        "chapters",
+        "keyConcepts",
+        "shortSummary",
+        "detailedSummary",
+        "chapterSummaries",
+        "importantTopics",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PageChunk": {
+      "title": "PageChunk",
+      "description": "Chunked page-indexed text extracted from an uploaded PDF for large-document grounding.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chunkIndex": {
+          "type": "number"
+        },
+        "startPage": {
+          "type": "number"
+        },
+        "endPage": {
+          "type": "number"
+        },
+        "pages": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "documentId",
+        "chunkIndex",
+        "startPage",
+        "endPage",
+        "pages",
+        "createdAt"
+      ]
+    },
+    "StudyQuiz": {
+      "title": "StudyQuiz",
+      "description": "Adaptive quiz session, questions with scoring rubrics, answers, and AI semantic grading feedback.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["easy", "medium", "hard", "adaptive"]
+        },
+        "effectiveDifficulty": {
+          "type": "string",
+          "enum": ["easy", "medium", "hard"]
+        },
+        "targetedWeakTopics": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["in_progress", "grading", "pending_retry", "completed"]
+        },
+        "questions": {
+          "type": "array"
+        },
+        "answers": {
+          "type": "array"
+        },
+        "gradingResults": {
+          "type": "array"
+        },
+        "scorePercent": {
+          "type": "number"
+        },
+        "totalEarned": {
+          "type": "number"
+        },
+        "totalPossible": {
+          "type": "number"
+        },
+        "weakTopicsDetected": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "documentId",
+        "documentTitle",
+        "difficulty",
+        "effectiveDifficulty",
+        "targetedWeakTopics",
+        "status",
+        "questions",
+        "answers",
+        "gradingResults",
+        "scorePercent",
+        "totalEarned",
+        "totalPossible",
+        "weakTopicsDetected",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Flashcard": {
+      "title": "Flashcard",
+      "description": "Interactive Q&A flashcard linked to a document topic and page citation.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "front": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "back": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "topic": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "pageRef": {
+          "type": "number"
+        },
+        "masteryStatus": {
+          "type": "string",
+          "enum": ["unseen", "learning", "mastered"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "documentId",
+        "front",
+        "back",
+        "topic",
+        "pageRef",
+        "masteryStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Grounded Q&A chat message tied to a study document.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 25000
+        },
+        "citations": {
+          "type": "array"
+        },
+        "grounded": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "documentId",
+        "role",
+        "content",
+        "citations",
+        "grounded",
+        "createdAt"
+      ]
+    },
+    "PdfBinaryChunk": {
+      "title": "PdfBinaryChunk",
+      "description": "Base64-encoded PDF binary slice for cross-device cloud PDF retrieval when Storage bucket is unavailable.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chunkIndex": {
+          "type": "number"
+        },
+        "totalChunks": {
+          "type": "number"
+        },
+        "dataBase64": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 700000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "documentId",
+        "chunkIndex",
+        "totalChunks",
+        "dataBase64",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and aggregated weak-topic analytics."
+    },
+    "/users/{userId}/documents/{docId}": {
+      "schema": { "$ref": "#/entities/StudyDocument" },
+      "description": "User-owned PDF document metadata and AI-generated study artifacts."
+    },
+    "/users/{userId}/documents/{docId}/pageChunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/PageChunk" },
+      "description": "Chunked page-indexed text extracted from the parent PDF."
+    },
+    "/users/{userId}/documents/{docId}/pdfBinaryChunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/PdfBinaryChunk" },
+      "description": "Chunked base64 slices of the original PDF binary for cross-device cloud sync."
+    },
+    "/users/{userId}/quizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/StudyQuiz" },
+      "description": "User quiz attempts, answers, semantic grading feedback, and scores."
+    },
+    "/users/{userId}/documents/{docId}/flashcards/{cardId}": {
+      "schema": { "$ref": "#/entities/Flashcard" },
+      "description": "Interactive flashcards generated for a study document."
+    },
+    "/users/{userId}/documents/{docId}/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Grounded Chat with PDF messages and page citations."
+    }
+  }
+}

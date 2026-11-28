@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import type { AddressInfo } from 'node:net';
+import test from 'node:test';
+import { createApp } from '../server.ts';
+import type { TokenVerifier } from '../server/auth.ts';
+
+const mockVerifier: TokenVerifier = async (token: string) => {
+  if (token === 'valid_user_a') {
+    return { uid: 'user_a', email: 'a@example.com', email_verified: true };
+  }
+  if (token === 'unverified_user') {
+    return { uid: 'user_u', email: 'u@example.com', email_verified: false };
+  }
+  throw new Error('Invalid token');
+};
+
+async function withTestServer(run: (baseUrl: string) => Promise<void>) {
+  const app = createApp({ tokenVerifier: mockVerifier });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => server.once('listening', resolve));
+  const addr = server.address() as AddressInfo;
+  const baseUrl = `http://127.0.0.1:${addr.port}`;
+  try {
+    await run(baseUrl);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve()))
+    );
+  }
+}
+
+test('Backend API enforces Firebase ID token verification and ownership checks', async () => {
+  await withTestServer(async (baseUrl) => {
+    const health = await fetch(`${baseUrl}/api/health`);
+    assert.equal(health.status, 200);
+
+    // 1. Unauthenticated request -> 401
+    for (const endpoint of [
+      '/api/study/analyze',
+      '/api/study/summaries',
+      '/api/study/quiz/generate',
+      '/api/study/quiz/grade',
+      '/api/study/chat',
+    ]) {
+      const res = await fetch(`${baseUrl}${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      assert.equal(res.status, 401, `${endpoint} should reject unauthenticated request with 401`);
+    }
+
+    // 2. Invalid bearer token -> 401
+    const badToken = await fetch(`${baseUrl}/api/study/analyze`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer bad_token',
+      },
+      body: JSON.stringify({ title: 'Test', pages: [{ pageNumber: 1, text: 'Hello' }] }),
+    });
+    assert.equal(badToken.status, 401);
+
+    // 3. Unverified email -> 403
+    const unverified = await fetch(`${baseUrl}/api/study/analyze`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer unverified_user',
+      },
+      body: JSON.stringify({ title: 'Test', pages: [{ pageNumber: 1, text: 'Hello' }] }),
+    });
+    assert.equal(unverified.status, 403);
+
+    // 4. Cross-user ownership mismatch -> 403
+    const crossUser = await fetch(`${baseUrl}/api/study/analyze`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer valid_user_a',
+      },
+      body: JSON.stringify({
+        userId: 'user_b',
+        title: 'Test',
+        pages: [{ pageNumber: 1, text: 'Hello' }],
+      }),
+    });
+    assert.equal(crossUser.status, 403);
+
+    // 5. Authenticated request with invalid payload -> 400
+    const badPayload = await fetch(`${baseUrl}/api/study/analyze`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer valid_user_a',
+      },
+      body: JSON.stringify({ title: '', pages: [] }),
+    });
+    assert.equal(badPayload.status, 400);
+  });
+});
