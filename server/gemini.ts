@@ -1,12 +1,15 @@
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import type { Response } from 'express';
 import {
+  buildQuizGenerationPromptConfig,
   computeAdaptivePlan,
+  filterAndNormalizeGeneratedQuestions,
   gradeObjectiveQuestion,
   normalizeSemanticScore,
   summarizeQuizOutcome,
   type QuestionGradeOutcome,
   type QuizQuestionInput,
+  type QuizQuestionType,
   type WeakTopicInput,
 } from './adaptiveQuiz.ts';
 import {
@@ -440,14 +443,23 @@ export async function generateAdaptiveQuizQuestions(params: {
   title: string;
   count: number;
   difficulty: 'easy' | 'medium' | 'hard' | 'adaptive';
-  questionTypes: Array<'mcq' | 'true_false' | 'short_answer'>;
+  questionTypes: QuizQuestionType[];
   weakTopics: WeakTopicInput[];
   recentScorePercent?: number | null;
 }) {
   const ai = getAiClient();
   const safeCount = Math.max(3, Math.min(20, params.count));
-  const allowedTypes =
-    params.questionTypes.length > 0 ? params.questionTypes : ['mcq', 'true_false', 'short_answer'];
+  const allowedTypes: QuizQuestionType[] = [
+    ...new Set(
+      params.questionTypes.filter((t): t is QuizQuestionType =>
+        ['mcq', 'true_false', 'short_answer'].includes(t)
+      )
+    ),
+  ];
+
+  if (allowedTypes.length === 0) {
+    throw new Error('At least one valid question type must be selected.');
+  }
 
   const plan = computeAdaptivePlan({
     requestedDifficulty: params.difficulty,
@@ -467,116 +479,105 @@ export async function generateAdaptiveQuizQuestions(params: {
       ? `ADAPTIVE FOCUS: Dedicate approximately ${plan.weakTopicQuota} of ${safeCount} questions specifically to the student's weak topics: ${plan.targetedWeakTopics.join(', ')}. Use the remaining ${plan.generalQuota} questions for broader comprehension.`
       : 'Distribute questions evenly across the major concepts in the provided pages.';
 
-  const generated = await withModelRetryAndFallback(async (model) => {
-    const response = await ai.models.generateContent({
-      model,
-      contents: `Generate exactly ${safeCount} quiz questions at ${plan.effectiveDifficulty.toUpperCase()} difficulty from "${params.title}".\nAllowed question types: ${allowedTypes.join(', ')}.\n${adaptiveInstruction}\n\nDocument pages:\n${retrieval.contextText}`,
-      config: {
-        systemInstruction:
-          'You are an exam-prep quiz author. Every question MUST be grounded strictly in the provided pages with an accurate pageRef integer. For "mcq", supply exactly 4 options and set correctAnswer to match one option verbatim. For "true_false", set options to ["True", "False"] and correctAnswer to "True" or "False". For "short_answer", set options to [], provide a concise authoritative referenceAnswer, and provide a scoringRubric array of 2-3 criteria with numeric weights summing to 1.0.',
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            questions: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  type: { type: Type.STRING },
-                  prompt: { type: Type.STRING },
-                  options: {
-                    type: Type.ARRAY,
-                    items: { type: Type.STRING },
-                  },
-                  correctAnswer: { type: Type.STRING },
-                  referenceAnswer: { type: Type.STRING },
-                  scoringRubric: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        criterion: { type: Type.STRING },
-                        weight: { type: Type.NUMBER },
-                      },
-                      required: ['criterion', 'weight'],
+  const collected: QuizQuestionInput[] = [];
+  const maxGenerationPasses = 2;
+
+  for (let pass = 0; pass < maxGenerationPasses && collected.length < safeCount; pass++) {
+    const needed = safeCount - collected.length;
+    const { systemInstruction, contents } = buildQuizGenerationPromptConfig({
+      title: params.title,
+      count: needed,
+      effectiveDifficulty: plan.effectiveDifficulty,
+      allowedTypes,
+      adaptiveInstruction,
+      contextText: retrieval.contextText,
+      excludePrompts: collected.map((q) => q.prompt),
+    });
+
+    const generated = await withModelRetryAndFallback(async (model) => {
+      const response = await ai.models.generateContent({
+        model,
+        contents,
+        config: {
+          systemInstruction,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              questions: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    type: {
+                      type: Type.STRING,
+                      enum: allowedTypes,
                     },
+                    prompt: { type: Type.STRING },
+                    options: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                    },
+                    correctAnswer: { type: Type.STRING },
+                    referenceAnswer: { type: Type.STRING },
+                    scoringRubric: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          criterion: { type: Type.STRING },
+                          weight: { type: Type.NUMBER },
+                        },
+                        required: ['criterion', 'weight'],
+                      },
+                    },
+                    explanation: { type: Type.STRING },
+                    topic: { type: Type.STRING },
+                    pageRef: { type: Type.INTEGER },
                   },
-                  explanation: { type: Type.STRING },
-                  topic: { type: Type.STRING },
-                  pageRef: { type: Type.INTEGER },
+                  required: [
+                    'type',
+                    'prompt',
+                    'options',
+                    'correctAnswer',
+                    'referenceAnswer',
+                    'scoringRubric',
+                    'explanation',
+                    'topic',
+                    'pageRef',
+                  ],
                 },
-                required: [
-                  'type',
-                  'prompt',
-                  'options',
-                  'correctAnswer',
-                  'referenceAnswer',
-                  'scoringRubric',
-                  'explanation',
-                  'topic',
-                  'pageRef',
-                ],
               },
             },
+            required: ['questions'],
           },
-          required: ['questions'],
         },
-      },
+      });
+      return parseJsonResponse<any>(response.text);
     });
-    return parseJsonResponse<any>(response.text);
-  });
 
-  const rawList = Array.isArray(generated.questions) ? generated.questions : [];
-  const questions: QuizQuestionInput[] = rawList.slice(0, safeCount).map((q: any, idx: number) => {
-    const qType: 'mcq' | 'true_false' | 'short_answer' = allowedTypes.includes(q.type)
-      ? q.type
-      : (allowedTypes[idx % allowedTypes.length] as 'mcq' | 'true_false' | 'short_answer');
+    const rawList = Array.isArray(generated.questions) ? generated.questions : [];
+    const accepted = filterAndNormalizeGeneratedQuestions({
+      rawQuestions: rawList,
+      allowedTypes,
+      totalPages: retrieval.totalPages,
+      maxCount: needed,
+      startIndex: collected.length,
+    });
+    collected.push(...accepted);
+  }
 
-    let options: string[] = Array.isArray(q.options) ? q.options.map(String) : [];
-    let correctAnswer = String(q.correctAnswer || '');
-    if (qType === 'true_false') {
-      options = ['True', 'False'];
-      correctAnswer = correctAnswer.toLowerCase().startsWith('f') ? 'False' : 'True';
-    } else if (qType === 'mcq') {
-      options = options.slice(0, 4);
-      if (options.length < 2) {
-        options = ['Option A', 'Option B', 'Option C', 'Option D'];
-      }
-      if (!options.includes(correctAnswer)) {
-        correctAnswer = options[0];
-      }
-    } else {
-      options = [];
-    }
-
-    const rubric =
-      Array.isArray(q.scoringRubric) && q.scoringRubric.length > 0
-        ? q.scoringRubric.slice(0, 4).map((r: any) => ({
-            criterion: String(r.criterion || 'Addresses core concept'),
-            weight: Number(r.weight) > 0 ? Number(r.weight) : 0.5,
-          }))
-        : [{ criterion: 'Captures the core definition or mechanism from the text', weight: 1.0 }];
-
-    return {
-      id: `q_${idx + 1}`,
-      type: qType,
-      prompt: String(q.prompt || '').slice(0, 600),
-      options,
-      correctAnswer,
-      referenceAnswer: String(q.referenceAnswer || q.correctAnswer || '').slice(0, 800),
-      scoringRubric: rubric,
-      explanation: String(q.explanation || '').slice(0, 800),
-      topic: String(q.topic || 'Core Concepts').slice(0, 120),
-      pageRef: clampPageRef(q.pageRef, retrieval.totalPages),
-    };
-  });
+  if (collected.length === 0) {
+    throw new Error(
+      'Could not generate valid questions matching your selected question type(s). Please try again.'
+    );
+  }
 
   return {
     effectiveDifficulty: plan.effectiveDifficulty,
     targetedWeakTopics: plan.targetedWeakTopics,
-    questions,
+    questions: collected.slice(0, safeCount),
   };
 }
 

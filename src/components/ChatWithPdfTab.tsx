@@ -106,7 +106,7 @@ export function ChatWithPdfTab({
             key={i}
             type="button"
             onClick={() => onJumpToPage(pageNum)}
-            className="inline-flex items-center px-1.5 py-0.5 mx-0.5 text-xs font-mono tabular-nums font-medium text-[#6D28D9] bg-violet-50 hover:bg-violet-100 rounded border border-violet-200 transition-colors"
+            className="inline-flex items-center px-1.5 py-0.5 mx-0.5 text-xs font-mono tabular-nums font-medium text-[#8AB4F8] bg-[#8AB4F8]/10 hover:bg-[#8AB4F8]/20 rounded border border-[#8AB4F8]/30 transition-colors"
           >
             {part}
           </button>
@@ -118,29 +118,29 @@ export function ChatWithPdfTab({
 
   return (
     <div className="flex flex-col h-full min-h-[460px]">
-      <div className="pb-3 border-b border-slate-200 flex items-center justify-between gap-3">
+      <div className="pb-3 border-b border-[#383838] flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900 font-display">
-            Chat with PDF
+          <h2 className="text-lg font-semibold font-display">
+            <span className="text-brand-gradient">Chat with PDF</span>
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-[#AEB4BC]">
             Answers are strictly grounded in this PDF with clickable page references
           </p>
         </div>
-        <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500">
-          <ShieldCheck className="w-4 h-4 text-emerald-600" />
+        <div className="hidden sm:flex items-center gap-1.5 text-xs text-[#AEB4BC]">
+          <ShieldCheck className="w-4 h-4 text-emerald-400" />
           <span>Grounded mode</span>
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto py-4 space-y-4">
         {messages.length === 0 && !streamingText ? (
-          <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-3 my-4">
-            <MessageSquare className="w-7 h-7 text-slate-400 mx-auto" />
-            <div className="text-sm font-semibold text-slate-900">
+          <div className="bg-[#242424] border border-[#383838] rounded-xl p-8 text-center space-y-3 my-4">
+            <MessageSquare className="w-7 h-7 text-[#FF9800] mx-auto" />
+            <div className="text-sm font-semibold text-[#F5F5F5]">
               Ask anything about &ldquo;{document.title}&rdquo;
             </div>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
+            <p className="text-xs text-[#AEB4BC] max-w-md mx-auto">
               Every response cites specific PDF pages. Questions outside the document are clearly flagged rather than guessed.
             </p>
             <div className="flex flex-wrap justify-center gap-2 pt-2">
@@ -152,7 +152,7 @@ export function ChatWithPdfTab({
                   key={suggestion}
                   type="button"
                   onClick={() => setQuestion(suggestion)}
-                  className="text-xs px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition-colors"
+                  className="text-xs px-3 py-1.5 rounded-lg border border-[#383838] bg-[#181818] hover:border-[#8AB4F8]/50 hover:bg-[#2A2A2A] text-[#AEB4BC] hover:text-[#F5F5F5] transition-colors"
                 >
                   {suggestion}
                 </button>
@@ -168,8 +168,8 @@ export function ChatWithPdfTab({
               <div
                 className={`max-w-[88%] rounded-xl px-4 py-3 text-sm leading-relaxed space-y-2 ${
                   msg.role === 'user'
-                    ? 'bg-[#0B1528] text-white'
-                    : 'bg-white border border-slate-200 text-slate-800'
+                    ? 'bg-[#FF9800]/15 border border-[#FF9800]/40 text-[#F5F5F5]'
+                    : 'bg-[#242424] border border-[#383838] text-[#F5F5F5]'
                 }`}
               >
                 <div className="whitespace-pre-wrap">
@@ -179,20 +179,20 @@ export function ChatWithPdfTab({
                 </div>
 
                 {msg.role === 'assistant' && !msg.grounded && (
-                  <div className="pt-2 border-t border-slate-100 text-xs text-amber-700 font-medium">
+                  <div className="pt-2 border-t border-[#383838] text-xs text-[#FFC107] font-medium">
                     Not found in uploaded document
                   </div>
                 )}
 
                 {msg.role === 'assistant' && msg.citations.length > 0 && (
-                  <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                  <div className="pt-2 border-t border-[#383838] flex flex-wrap items-center gap-2 text-xs text-[#AEB4BC]">
                     <span>Referenced pages:</span>
                     {msg.citations.map((c: CitationRef) => (
                       <button
                         key={c.page}
                         type="button"
                         onClick={() => onJumpToPage(c.page)}
-                        className="font-mono tabular-nums text-[#1E3A8A] hover:text-[#6D28D9] hover:underline"
+                        className="font-mono tabular-nums text-[#8AB4F8] hover:text-[#A8C7FA] hover:underline"
                       >
                         Page {c.page}
                       </button>
@@ -206,7 +206,7 @@ export function ChatWithPdfTab({
 
         {streamingText && (
           <div className="flex justify-start">
-            <div className="max-w-[88%] rounded-xl px-4 py-3 text-sm leading-relaxed bg-white border border-slate-200 text-slate-800 whitespace-pre-wrap">
+            <div className="max-w-[88%] rounded-xl px-4 py-3 text-sm leading-relaxed bg-[#242424] border border-[#383838] text-[#F5F5F5] whitespace-pre-wrap">
               {renderTextWithCitations(streamingText)}
             </div>
           </div>
@@ -216,25 +216,25 @@ export function ChatWithPdfTab({
       </div>
 
       {errorMsg && (
-        <div className="mb-3 p-3 rounded-lg border border-red-200 bg-red-50 text-xs text-red-800 flex items-start gap-2">
+        <div className="mb-3 p-3 rounded-lg border border-rose-500/30 bg-rose-500/10 text-xs text-rose-300 flex items-start gap-2">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{errorMsg}</span>
         </div>
       )}
 
-      <form onSubmit={handleSend} className="pt-3 border-t border-slate-200 flex gap-2">
+      <form onSubmit={handleSend} className="pt-3 border-t border-[#383838] flex gap-2">
         <input
           type="text"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           disabled={sending || pages.length === 0}
           placeholder="Ask a question about this PDF..."
-          className="flex-1 px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-violet-600 disabled:opacity-60"
+          className="flex-1 px-3.5 py-2.5 text-sm bg-[#181818] border border-[#383838] rounded-lg text-[#F5F5F5] placeholder:text-[#8E959E] focus:outline-none focus:border-[#8AB4F8] disabled:opacity-60"
         />
         <button
           type="submit"
           disabled={sending || !question.trim() || pages.length === 0}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#121212] bg-brand-gradient hover:brightness-105 disabled:opacity-50 rounded-lg transition-all duration-200 whitespace-nowrap"
         >
           {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
           Ask

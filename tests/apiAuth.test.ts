@@ -97,5 +97,22 @@ test('Backend API enforces Firebase ID token verification and ownership checks',
       body: JSON.stringify({ title: '', pages: [] }),
     });
     assert.equal(badPayload.status, 400);
+
+    // 6. Quiz generation with empty/unrecognized questionTypes -> 400
+    const emptyQuizTypes = await fetch(`${baseUrl}/api/study/quiz/generate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer valid_user_a',
+      },
+      body: JSON.stringify({
+        title: 'Physics Notes',
+        pages: [{ pageNumber: 1, text: 'Newton laws of motion.' }],
+        count: 5,
+        difficulty: 'medium',
+        questionTypes: [],
+      }),
+    });
+    assert.equal(emptyQuizTypes.status, 400);
   });
 });

@@ -94,24 +94,26 @@ export function StudyWorkspace({
   }
 
   return (
-    <div className="flex flex-col h-full min-h-0">
-      <div className="bg-white border-b border-slate-200 px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-col h-full min-h-0 bg-[#121212]">
+      <div className="bg-[#1E1E1E] border-b border-[#383838] px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-base font-semibold text-[#0B1528] truncate font-display">
+          <h1 className="text-base font-semibold text-[#F5F5F5] truncate font-display">
             {document.title}
           </h1>
-          <div className="text-xs text-slate-500 font-mono tabular-nums truncate">
+          <div className="text-xs text-[#AEB4BC] font-mono tabular-nums truncate">
             {document.pageCount} pages · {document.fileName}
           </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div className="flex lg:hidden items-center gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200">
+          <div className="flex lg:hidden items-center gap-1 p-1 bg-[#121212] rounded-lg border border-[#383838]">
             <button
               type="button"
               onClick={() => setMobilePane('studio')}
-              className={`px-3 py-1 text-xs font-medium rounded-md ${
-                mobilePane === 'studio' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${
+                mobilePane === 'studio'
+                  ? 'bg-[#242424] text-[#FFC107]'
+                  : 'text-[#AEB4BC] hover:text-[#F5F5F5]'
               }`}
             >
               AI Tools
@@ -119,8 +121,10 @@ export function StudyWorkspace({
             <button
               type="button"
               onClick={() => setMobilePane('pdf')}
-              className={`px-3 py-1 text-xs font-medium rounded-md ${
-                mobilePane === 'pdf' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${
+                mobilePane === 'pdf'
+                  ? 'bg-[#242424] text-[#FFC107]'
+                  : 'text-[#AEB4BC] hover:text-[#F5F5F5]'
               }`}
             >
               PDF ({currentPage})
@@ -130,16 +134,16 @@ export function StudyWorkspace({
           <button
             type="button"
             onClick={() => setShowPdfDesktop((v) => !v)}
-            className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap"
+            className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#F5F5F5] bg-[#242424] border border-[#383838] hover:border-[#FF9800]/50 hover:bg-[#2A2A2A] rounded-lg transition-colors whitespace-nowrap"
           >
             {showPdfDesktop ? (
               <>
-                <EyeOff className="w-3.5 h-3.5" />
+                <EyeOff className="w-3.5 h-3.5 text-[#AEB4BC]" />
                 Hide PDF Preview
               </>
             ) : (
               <>
-                <Eye className="w-3.5 h-3.5" />
+                <Eye className="w-3.5 h-3.5 text-[#8AB4F8]" />
                 Show PDF Preview
               </>
             )}
@@ -163,11 +167,11 @@ export function StudyWorkspace({
         </div>
 
         <div
-          className={`flex-1 flex flex-col min-w-0 min-h-0 bg-slate-50 ${
+          className={`flex-1 flex flex-col min-w-0 min-h-0 bg-[#121212] ${
             mobilePane === 'studio' ? 'flex' : 'hidden lg:flex'
           }`}
         >
-          <div className="bg-white border-b border-slate-200 px-4 py-2 overflow-x-auto">
+          <div className="bg-[#1E1E1E] border-b border-[#383838] px-4 py-2 overflow-x-auto">
             <div className="flex items-center gap-1 min-w-max">
               {STUDIO_TABS.map((tab) => {
                 const Icon = tab.icon;
@@ -177,13 +181,13 @@ export function StudyWorkspace({
                     key={tab.id}
                     type="button"
                     onClick={() => onTabChange(tab.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-all duration-150 whitespace-nowrap shrink-0 border ${
                       isActive
-                        ? 'bg-violet-50 text-[#6D28D9] border border-violet-200'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent'
+                        ? 'bg-[#FF9800]/15 text-[#FFC107] border-[#FF9800]/40'
+                        : 'text-[#AEB4BC] hover:text-[#F5F5F5] hover:bg-[#242424] border-transparent'
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5" />
+                    <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-[#FF9800]' : ''}`} />
                     {tab.label}
                   </button>
                 );
@@ -193,22 +197,22 @@ export function StudyWorkspace({
 
           <div className="flex-1 overflow-y-auto p-4 lg:p-6">
             {loadingPages ? (
-              <div className="flex flex-col items-center justify-center py-20 text-slate-500 space-y-3">
-                <Loader2 className="w-6 h-6 animate-spin text-[#6D28D9]" />
+              <div className="flex flex-col items-center justify-center py-20 text-[#AEB4BC] space-y-3">
+                <Loader2 className="w-6 h-6 animate-spin text-[#FF9800]" />
                 <span className="text-xs font-medium">Loading document page index...</span>
               </div>
             ) : pagesError ? (
-              <div className="p-4 rounded-xl border border-red-200 bg-red-50 text-sm text-red-800 flex items-start gap-2.5">
+              <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-sm text-rose-300 flex items-start gap-2.5">
                 <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
                 <span>{pagesError}</span>
               </div>
             ) : pages.length === 0 ? (
-              <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-2">
-                <FileText className="w-7 h-7 text-slate-400 mx-auto" />
-                <div className="text-sm font-semibold text-slate-900">
+              <div className="bg-[#242424] border border-[#383838] rounded-xl p-8 text-center space-y-2">
+                <FileText className="w-7 h-7 text-[#AEB4BC] mx-auto" />
+                <div className="text-sm font-semibold text-[#F5F5F5]">
                   No extracted text found for this PDF
                 </div>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#AEB4BC]">
                   {document.errorMessage || 'Re-upload a text-based PDF to use AI study tools.'}
                 </p>
               </div>

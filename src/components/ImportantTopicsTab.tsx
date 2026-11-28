@@ -50,16 +50,16 @@ export function ImportantTopicsTab({ document, onJumpToPage }: ImportantTopicsTa
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900 font-display">
-          Important Topics &amp; Exam Prep
+        <h2 className="text-lg font-semibold font-display">
+          <span className="text-brand-gradient">Important Topics &amp; Exam Prep</span>
         </h2>
-        <p className="text-xs text-slate-500 mt-0.5">
+        <p className="text-xs text-[#AEB4BC] mt-0.5">
           Key topics, definitions, formulas, and high-yield points organized for revision
         </p>
       </div>
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-[#181818] rounded-lg border border-[#383838]">
           {(
             [
               { id: 'all', label: `All (${counts.all})` },
@@ -75,8 +75,8 @@ export function ImportantTopicsTab({ document, onJumpToPage }: ImportantTopicsTa
               onClick={() => setCategory(tab.id)}
               className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                 category === tab.id
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#242424] text-[#FFC107]'
+                  : 'text-[#AEB4BC] hover:text-[#F5F5F5]'
               }`}
             >
               {tab.label}
@@ -85,46 +85,51 @@ export function ImportantTopicsTab({ document, onJumpToPage }: ImportantTopicsTa
         </div>
 
         <div className="relative sm:w-56">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-[#AEB4BC] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search topics..."
             aria-label="Search important topics"
-            className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-violet-600"
+            className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#181818] border border-[#383838] rounded-lg text-[#F5F5F5] placeholder:text-[#8E959E] focus:outline-none focus:border-[#8AB4F8]"
           />
         </div>
       </div>
 
       {document.importantTopics.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-2">
-          <BookmarkCheck className="w-7 h-7 text-slate-400 mx-auto" />
-          <div className="text-sm font-semibold text-slate-900">No exam topics extracted yet</div>
-          <p className="text-xs text-slate-500">
+        <div className="bg-[#242424] border border-[#383838] rounded-xl p-8 text-center space-y-2">
+          <BookmarkCheck className="w-7 h-7 text-[#FF9800] mx-auto" />
+          <div className="text-sm font-semibold text-[#F5F5F5]">No exam topics extracted yet</div>
+          <p className="text-xs text-[#AEB4BC]">
             Run Document Analysis in the Analysis tab to extract topics, formulas, and definitions.
           </p>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500">
+        <div className="bg-[#242424] border border-[#383838] rounded-xl p-8 text-center text-xs text-[#AEB4BC]">
           No items match your current filter.
         </div>
       ) : (
-        <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
+        <div className="bg-[#242424] border border-[#383838] rounded-xl divide-y divide-[#383838]">
           {filtered.map((item) => (
-            <div key={item.id} className="p-4 space-y-2">
+            <div
+              key={item.id}
+              className="p-4 space-y-2 hover:bg-[#2A2A2A] transition-colors first:rounded-t-xl last:rounded-b-xl"
+            >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="space-y-0.5">
-                  <div className="text-xs text-slate-500">
+                  <div className="text-xs text-[#AEB4BC]">
                     {categoryLabels[item.category]} · {item.chapter}
-                    {item.examPriority === 'high' ? ' · High Yield' : ''}
+                    {item.examPriority === 'high' ? (
+                      <span className="text-[#FFC107]"> · High Yield</span>
+                    ) : null}
                   </div>
-                  <h3 className="text-sm font-semibold text-slate-900">{item.title}</h3>
+                  <h3 className="text-sm font-semibold text-[#F5F5F5]">{item.title}</h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => onJumpToPage(item.pageRef)}
-                  className="text-xs font-mono tabular-nums text-[#6D28D9] hover:underline whitespace-nowrap shrink-0"
+                  className="text-xs font-mono tabular-nums text-[#8AB4F8] hover:text-[#A8C7FA] hover:underline whitespace-nowrap shrink-0"
                 >
                   Page {item.pageRef}
                 </button>
@@ -132,8 +137,8 @@ export function ImportantTopicsTab({ document, onJumpToPage }: ImportantTopicsTa
               <p
                 className={`text-sm leading-relaxed ${
                   item.category === 'formula'
-                    ? 'font-mono text-xs bg-slate-50 border border-slate-200 rounded-lg p-3 text-slate-900'
-                    : 'text-slate-700'
+                    ? 'font-mono text-xs bg-[#181818] border border-[#383838] rounded-lg p-3 text-[#FFC107]'
+                    : 'text-[#AEB4BC]'
                 }`}
               >
                 {item.content}

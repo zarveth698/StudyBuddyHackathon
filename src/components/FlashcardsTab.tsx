@@ -110,10 +110,10 @@ export function FlashcardsTab({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900 font-display">
-            AI Flashcards
+          <h2 className="text-lg font-semibold font-display">
+            <span className="text-brand-gradient">AI Flashcards</span>
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5 font-mono tabular-nums">
+          <p className="text-xs text-[#AEB4BC] mt-0.5 font-mono tabular-nums">
             {cards.length > 0
               ? `${masteredCount} of ${cards.length} mastered`
               : 'Generate interactive Q&A cards from this document'}
@@ -124,7 +124,7 @@ export function FlashcardsTab({
           type="button"
           onClick={handleGenerate}
           disabled={generating || pages.length === 0}
-          className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-[#121212] bg-brand-gradient hover:brightness-105 disabled:opacity-50 rounded-lg transition-all duration-200 whitespace-nowrap"
         >
           {generating ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -136,24 +136,24 @@ export function FlashcardsTab({
       </div>
 
       {errorMsg && (
-        <div className="p-3.5 rounded-lg border border-red-200 bg-red-50 text-xs text-red-800 flex items-start gap-2">
+        <div className="p-3.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-xs text-rose-300 flex items-start gap-2">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {cards.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-3">
-          <Layers className="w-7 h-7 text-slate-400 mx-auto" />
-          <div className="text-sm font-semibold text-slate-900">No flashcards created yet</div>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
+        <div className="bg-[#242424] border border-[#383838] rounded-xl p-8 text-center space-y-3">
+          <Layers className="w-7 h-7 text-[#FF9800] mx-auto" />
+          <div className="text-sm font-semibold text-[#F5F5F5]">No flashcards created yet</div>
+          <p className="text-xs text-[#AEB4BC] max-w-md mx-auto">
             Create an active-recall flashcard deck from your uploaded PDF and track mastery over time.
           </p>
           <button
             type="button"
             onClick={handleGenerate}
             disabled={generating || pages.length === 0}
-            className="px-4 py-2 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg"
+            className="px-4 py-2 text-xs font-semibold text-[#121212] bg-brand-gradient hover:brightness-105 rounded-lg transition-all duration-200"
           >
             Generate Flashcard Deck
           </button>
@@ -161,7 +161,7 @@ export function FlashcardsTab({
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200">
+            <div className="inline-flex items-center gap-1 p-1 bg-[#181818] rounded-lg border border-[#383838]">
               {(
                 [
                   { id: 'all', label: `All (${cards.length})` },
@@ -179,8 +179,8 @@ export function FlashcardsTab({
                   }}
                   className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                     filter === tab.id
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-[#242424] text-[#FFC107]'
+                      : 'text-[#AEB4BC] hover:text-[#F5F5F5]'
                   }`}
                 >
                   {tab.label}
@@ -192,28 +192,28 @@ export function FlashcardsTab({
               type="button"
               onClick={handleShuffle}
               disabled={deck.length < 2}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-40 rounded-lg"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#F5F5F5] bg-[#242424] border border-[#383838] hover:border-[#FF9800]/50 hover:bg-[#2A2A2A] disabled:opacity-40 rounded-lg transition-colors"
             >
-              <Shuffle className="w-3.5 h-3.5" />
+              <Shuffle className="w-3.5 h-3.5 text-[#8AB4F8]" />
               Shuffle
             </button>
           </div>
 
           {!activeCard ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500">
+            <div className="bg-[#242424] border border-[#383838] rounded-xl p-8 text-center text-xs text-[#AEB4BC]">
               No cards in this filter group.
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="flex items-center justify-between text-xs text-slate-500">
+              <div className="flex items-center justify-between text-xs text-[#AEB4BC]">
                 <span>
-                  Card <strong className="font-mono tabular-nums text-slate-900">{safeIndex + 1}</strong> of{' '}
+                  Card <strong className="font-mono tabular-nums text-[#F5F5F5]">{safeIndex + 1}</strong> of{' '}
                   <span className="font-mono tabular-nums">{deck.length}</span> · {activeCard.topic}
                 </span>
                 <button
                   type="button"
                   onClick={() => onJumpToPage(activeCard.pageRef)}
-                  className="font-mono tabular-nums text-[#6D28D9] hover:underline"
+                  className="font-mono tabular-nums text-[#8AB4F8] hover:text-[#A8C7FA] hover:underline"
                 >
                   Page {activeCard.pageRef}
                 </button>
@@ -222,7 +222,7 @@ export function FlashcardsTab({
               <button
                 type="button"
                 onClick={() => setFlipped((f) => !f)}
-                className="w-full perspective-1000 text-left focus:outline-none"
+                className="w-full perspective-1000 text-left focus:outline-none group"
                 aria-label="Flip flashcard"
               >
                 <div
@@ -230,30 +230,30 @@ export function FlashcardsTab({
                     flipped ? 'rotate-y-180' : ''
                   }`}
                 >
-                  <div className="absolute inset-0 backface-hidden bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between">
-                    <div className="text-xs font-medium text-slate-400">
+                  <div className="absolute inset-0 backface-hidden bg-[#242424] border border-[#383838] group-hover:border-[#FF9800]/50 rounded-xl p-6 flex flex-col justify-between transition-colors">
+                    <div className="text-xs font-medium text-[#AEB4BC]">
                       Question · Click card to reveal answer
                     </div>
-                    <div className="text-base sm:text-lg font-semibold text-slate-900 leading-relaxed text-center px-2">
+                    <div className="text-base sm:text-lg font-semibold text-[#F5F5F5] leading-relaxed text-center px-2">
                       {activeCard.front}
                     </div>
-                    <div className="flex items-center justify-between text-xs text-slate-400">
+                    <div className="flex items-center justify-between text-xs text-[#AEB4BC]">
                       <span className="capitalize">Status: {activeCard.masteryStatus}</span>
-                      <span className="inline-flex items-center gap-1 text-[#6D28D9]">
+                      <span className="inline-flex items-center gap-1 text-[#FFC107]">
                         <RotateCw className="w-3.5 h-3.5" />
                         Flip
                       </span>
                     </div>
                   </div>
 
-                  <div className="absolute inset-0 backface-hidden rotate-y-180 bg-[#0B1528] text-white border border-slate-800 rounded-xl p-6 flex flex-col justify-between">
-                    <div className="text-xs font-medium text-violet-300">Answer</div>
-                    <div className="text-sm sm:text-base text-slate-100 leading-relaxed text-center px-2">
+                  <div className="absolute inset-0 backface-hidden rotate-y-180 bg-[#1E1E1E] text-[#F5F5F5] border border-[#FF9800]/40 rounded-xl p-6 flex flex-col justify-between">
+                    <div className="text-xs font-medium text-[#FFC107]">Answer</div>
+                    <div className="text-sm sm:text-base text-[#F5F5F5] leading-relaxed text-center px-2">
                       {activeCard.back}
                     </div>
-                    <div className="flex items-center justify-between text-xs text-slate-400">
+                    <div className="flex items-center justify-between text-xs text-[#AEB4BC]">
                       <span>{activeCard.topic}</span>
-                      <span className="inline-flex items-center gap-1 text-violet-300">
+                      <span className="inline-flex items-center gap-1 text-[#8AB4F8]">
                         <RotateCw className="w-3.5 h-3.5" />
                         Flip back
                       </span>
@@ -271,7 +271,7 @@ export function FlashcardsTab({
                       setFlipped(false);
                     }}
                     disabled={safeIndex === 0}
-                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-40 rounded-lg"
+                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-[#F5F5F5] bg-[#242424] border border-[#383838] hover:bg-[#2A2A2A] disabled:opacity-40 rounded-lg transition-colors"
                   >
                     <ChevronLeft className="w-4 h-4" />
                     Prev
@@ -283,7 +283,7 @@ export function FlashcardsTab({
                       setFlipped(false);
                     }}
                     disabled={safeIndex >= deck.length - 1}
-                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-40 rounded-lg"
+                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-[#F5F5F5] bg-[#242424] border border-[#383838] hover:bg-[#2A2A2A] disabled:opacity-40 rounded-lg transition-colors"
                   >
                     Next
                     <ChevronRight className="w-4 h-4" />
@@ -294,14 +294,14 @@ export function FlashcardsTab({
                   <button
                     type="button"
                     onClick={() => void handleMark('learning')}
-                    className="px-3.5 py-2 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 hover:bg-amber-100 rounded-lg transition-colors"
+                    className="px-3.5 py-2 text-xs font-semibold text-[#FFC107] bg-[#FFC107]/10 border border-[#FFC107]/30 hover:bg-[#FFC107]/20 rounded-lg transition-colors"
                   >
                     Needs Review
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleMark('mastered')}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-lg transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500/25 rounded-lg transition-colors"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     Got It

@@ -131,15 +131,20 @@ export function createApp(options?: { tokenVerifier?: TokenVerifier }) {
         ? difficulty
         : 'adaptive';
       const safeTypes = Array.isArray(questionTypes)
-        ? questionTypes.filter((t) => ['mcq', 'true_false', 'short_answer'].includes(t))
-        : ['mcq', 'true_false', 'short_answer'];
+        ? [...new Set(questionTypes.filter((t) => ['mcq', 'true_false', 'short_answer'].includes(t)))]
+        : (['mcq'] as const);
+
+      if (safeTypes.length === 0) {
+        res.status(400).json({ error: 'Select at least one valid question type.' });
+        return;
+      }
 
       const quiz = await generateAdaptiveQuizQuestions({
         pages,
         title: title.trim(),
         count: Number(count) || 5,
         difficulty: safeDiff,
-        questionTypes: safeTypes,
+        questionTypes: [...safeTypes],
         weakTopics: Array.isArray(weakTopics) ? weakTopics : [],
         recentScorePercent:
           typeof recentScorePercent === 'number' ? recentScorePercent : null,

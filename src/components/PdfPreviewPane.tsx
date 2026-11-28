@@ -149,15 +149,15 @@ export function PdfPreviewPane({
   }
 
   return (
-    <div className="flex flex-col h-full bg-slate-100 border-r border-slate-200">
-      <div className="bg-white border-b border-slate-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+    <div className="flex flex-col h-full bg-[#181818] border-r border-[#383838]">
+      <div className="bg-[#1E1E1E] border-b border-[#383838] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => onPageChange(Math.max(1, currentPage - 1))}
             disabled={currentPage <= 1}
             aria-label="Previous page"
-            className="p-1.5 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            className="p-1.5 rounded-md border border-[#383838] text-[#F5F5F5] hover:bg-[#242424] disabled:opacity-40 transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -167,7 +167,7 @@ export function PdfPreviewPane({
               e.preventDefault();
               commitPageInput();
             }}
-            className="flex items-center gap-1.5 text-xs text-slate-700 font-mono tabular-nums"
+            className="flex items-center gap-1.5 text-xs text-[#F5F5F5] font-mono tabular-nums"
           >
             <input
               type="text"
@@ -175,9 +175,9 @@ export function PdfPreviewPane({
               onChange={(e) => setPageInput(e.target.value)}
               onBlur={commitPageInput}
               aria-label="Current PDF page"
-              className="w-11 text-center py-1 px-1.5 border border-slate-200 rounded bg-white text-slate-900 focus:outline-none focus:border-violet-600"
+              className="w-11 text-center py-1 px-1.5 border border-[#383838] rounded bg-[#121212] text-[#F5F5F5] focus:outline-none focus:border-[#8AB4F8]"
             />
-            <span className="text-slate-500">/ {totalPages}</span>
+            <span className="text-[#AEB4BC]">/ {totalPages}</span>
           </form>
 
           <button
@@ -185,21 +185,21 @@ export function PdfPreviewPane({
             onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
             disabled={currentPage >= totalPages}
             aria-label="Next page"
-            className="p-1.5 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            className="p-1.5 rounded-md border border-[#383838] text-[#F5F5F5] hover:bg-[#242424] disabled:opacity-40 transition-colors"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-0.5 p-0.5 bg-slate-100 rounded-md border border-slate-200">
+          <div className="flex items-center gap-0.5 p-0.5 bg-[#121212] rounded-md border border-[#383838]">
             <button
               type="button"
               onClick={() => setViewMode('pdf')}
               className={`px-2 py-1 text-[11px] font-medium rounded transition-colors ${
                 viewMode === 'pdf'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#242424] text-[#FFC107]'
+                  : 'text-[#AEB4BC] hover:text-[#F5F5F5]'
               }`}
             >
               PDF
@@ -209,8 +209,8 @@ export function PdfPreviewPane({
               onClick={() => setViewMode('text')}
               className={`px-2 py-1 text-[11px] font-medium rounded transition-colors ${
                 viewMode === 'text'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#242424] text-[#FFC107]'
+                  : 'text-[#AEB4BC] hover:text-[#F5F5F5]'
               }`}
             >
               Text
@@ -223,18 +223,18 @@ export function PdfPreviewPane({
                 type="button"
                 onClick={() => setScale((s) => Math.max(0.65, Number((s - 0.15).toFixed(2))))}
                 aria-label="Zoom out"
-                className="p-1.5 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50"
+                className="p-1.5 rounded-md border border-[#383838] text-[#F5F5F5] hover:bg-[#242424] transition-colors"
               >
                 <ZoomOut className="w-3.5 h-3.5" />
               </button>
-              <span className="text-[11px] font-mono tabular-nums text-slate-600 w-10 text-center">
+              <span className="text-[11px] font-mono tabular-nums text-[#AEB4BC] w-10 text-center">
                 {Math.round(scale * 100)}%
               </span>
               <button
                 type="button"
                 onClick={() => setScale((s) => Math.min(2.0, Number((s + 0.15).toFixed(2))))}
                 aria-label="Zoom in"
-                className="p-1.5 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50"
+                className="p-1.5 rounded-md border border-[#383838] text-[#F5F5F5] hover:bg-[#242424] transition-colors"
               >
                 <ZoomIn className="w-3.5 h-3.5" />
               </button>
@@ -244,41 +244,41 @@ export function PdfPreviewPane({
       </div>
 
       {sourceType === 'cloud' && !loadingPdf && !pdfError && (
-        <div className="px-3 py-1 bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500 flex items-center gap-1.5">
-          <CloudDownload className="w-3.5 h-3.5 text-[#1E3A8A]" />
+        <div className="px-3 py-1 bg-[#1E1E1E] border-b border-[#383838] text-[11px] text-[#AEB4BC] flex items-center gap-1.5">
+          <CloudDownload className="w-3.5 h-3.5 text-[#8AB4F8]" />
           <span>Synced from cloud library</span>
         </div>
       )}
 
       <div className="flex-1 overflow-auto p-4 flex justify-center items-start">
         {viewMode === 'text' || pdfError ? (
-          <div className="w-full max-w-2xl bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+          <div className="w-full max-w-2xl bg-[#242424] border border-[#383838] rounded-xl p-6 space-y-4">
             {pdfError && viewMode === 'pdf' && (
-              <div className="p-3 rounded-lg border border-amber-200 bg-amber-50 text-xs text-amber-900 flex items-start gap-2">
+              <div className="p-3 rounded-lg border border-[#FFC107]/30 bg-[#FFC107]/10 text-xs text-[#FFC107] flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <div>
                   <div className="font-semibold">PDF binary unavailable; showing indexed page text</div>
-                  <div className="mt-0.5 text-amber-800">{pdfError}</div>
+                  <div className="mt-0.5 text-[#F5F5F5]/80">{pdfError}</div>
                 </div>
               </div>
             )}
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2 text-xs font-medium text-slate-500 font-mono tabular-nums">
-                <FileText className="w-4 h-4 text-slate-400" />
+            <div className="flex items-center justify-between border-b border-[#383838] pb-3">
+              <div className="flex items-center gap-2 text-xs font-medium text-[#AEB4BC] font-mono tabular-nums">
+                <FileText className="w-4 h-4 text-[#FF9800]" />
                 Extracted Page {currentPage}
               </div>
             </div>
-            <div className="text-sm text-slate-800 leading-relaxed whitespace-pre-wrap">
+            <div className="text-sm text-[#F5F5F5] leading-relaxed whitespace-pre-wrap">
               {activeTextPage?.text || 'No selectable text extracted on this page.'}
             </div>
           </div>
         ) : loadingPdf ? (
-          <div className="flex flex-col items-center justify-center py-20 text-slate-500 space-y-3">
-            <Loader2 className="w-6 h-6 animate-spin text-[#6D28D9]" />
+          <div className="flex flex-col items-center justify-center py-20 text-[#AEB4BC] space-y-3">
+            <Loader2 className="w-6 h-6 animate-spin text-[#FF9800]" />
             <span className="text-xs font-medium">Loading PDF from cloud storage...</span>
           </div>
         ) : (
-          <div className="bg-white border border-slate-200 shadow-sm rounded-md overflow-hidden">
+          <div className="bg-white border border-[#383838] shadow-lg rounded-md overflow-hidden">
             <canvas ref={canvasRef} className="block max-w-full h-auto" />
           </div>
         )}

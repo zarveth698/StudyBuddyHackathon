@@ -2,5 +2,7 @@
   "name": "Study Buddy",
   "description": "Your Personal AI Study Assistant — upload PDFs for AI summaries, exam topics, adaptive quizzes, flashcards, and grounded Q&A.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

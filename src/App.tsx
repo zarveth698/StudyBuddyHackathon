@@ -104,8 +104,8 @@ function StudyBuddyApp() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3 text-slate-600">
-        <Loader2 className="w-6 h-6 animate-spin text-[#6D28D9]" />
+      <div className="min-h-screen bg-[#121212] flex flex-col items-center justify-center gap-3 text-[#AEB4BC]">
+        <Loader2 className="w-6 h-6 animate-spin text-[#FF9800]" />
         <span className="text-sm font-medium">Loading Study Buddy...</span>
       </div>
     );
@@ -116,7 +116,7 @@ function StudyBuddyApp() {
   }
 
   return (
-    <div className="h-screen flex bg-slate-50 overflow-hidden">
+    <div className="h-screen flex bg-[#121212] text-[#F5F5F5] overflow-hidden">
       <Sidebar
         profile={profile}
         documents={documents}
@@ -132,17 +132,17 @@ function StudyBuddyApp() {
       />
 
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
-        <header className="h-14 bg-white border-b border-slate-200 px-4 lg:px-6 flex items-center justify-between gap-4 shrink-0">
+        <header className="h-14 bg-[#1E1E1E] border-b border-[#383838] px-4 lg:px-6 flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden p-2 text-slate-700 hover:bg-slate-100 rounded-lg"
+              className="lg:hidden p-2 text-[#AEB4BC] hover:text-[#F5F5F5] hover:bg-[#242424] rounded-lg transition-colors"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="text-sm font-medium text-slate-600 truncate">
+            <div className="text-sm font-medium text-[#AEB4BC] truncate">
               {activeView === 'dashboard'
                 ? 'Overview / Progress Dashboard'
                 : `Study Studio / ${activeDocument?.title ?? 'Document'}`}
@@ -152,7 +152,7 @@ function StudyBuddyApp() {
           <button
             type="button"
             onClick={() => setUploadOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#0B1528] hover:bg-[#172554] rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#121212] bg-brand-gradient hover:brightness-105 rounded-lg transition-all duration-200 whitespace-nowrap shrink-0 shadow-sm"
           >
             <Plus className="w-3.5 h-3.5" />
             Upload PDF
@@ -160,7 +160,7 @@ function StudyBuddyApp() {
         </header>
 
         {syncError && (
-          <div className="mx-4 mt-3 p-3 rounded-lg border border-red-200 bg-red-50 text-xs text-red-800">
+          <div className="mx-4 mt-3 p-3 rounded-lg border border-rose-500/30 bg-rose-500/10 text-xs text-rose-300">
             {syncError}
           </div>
         )}

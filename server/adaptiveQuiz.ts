@@ -123,6 +123,173 @@ export function normalizeSemanticScore(rawScore: number): {
   return { earned, verdict };
 }
 
+export type QuizQuestionType = 'mcq' | 'true_false' | 'short_answer';
+
+export function normalizeQuestionType(rawType: unknown): QuizQuestionType | null {
+  if (typeof rawType !== 'string') return null;
+  const cleaned = rawType.trim().toLowerCase().replace(/[\s\-/]+/g, '_');
+  if (cleaned === 'mcq' || cleaned === 'multiple_choice' || cleaned === 'multiplechoice') {
+    return 'mcq';
+  }
+  if (cleaned === 'true_false' || cleaned === 'tf' || cleaned === 'boolean') {
+    return 'true_false';
+  }
+  if (cleaned === 'short_answer' || cleaned === 'shortanswer' || cleaned === 'open_ended') {
+    return 'short_answer';
+  }
+  return null;
+}
+
+export function buildQuizGenerationPromptConfig(params: {
+  title: string;
+  count: number;
+  effectiveDifficulty: 'easy' | 'medium' | 'hard';
+  allowedTypes: QuizQuestionType[];
+  adaptiveInstruction: string;
+  contextText: string;
+  excludePrompts?: string[];
+}) {
+  const uniqueTypes = [...new Set(params.allowedTypes)];
+  const typeRules: string[] = [];
+
+  if (uniqueTypes.includes('mcq')) {
+    typeRules.push(
+      'For "mcq": set type="mcq", supply exactly 4 distinct answer choices in "options", set "correctAnswer" to match one option verbatim, set "referenceAnswer" to that same correct answer, and set "scoringRubric" to [].'
+    );
+  }
+  if (uniqueTypes.includes('true_false')) {
+    typeRules.push(
+      'For "true_false": set type="true_false", set "options" to ["True", "False"], set "correctAnswer" to either "True" or "False", set "referenceAnswer" to that same value, and set "scoringRubric" to [].'
+    );
+  }
+  if (uniqueTypes.includes('short_answer')) {
+    typeRules.push(
+      'For "short_answer": set type="short_answer", set "options" to [], set "correctAnswer" to "", provide a concise authoritative "referenceAnswer", and provide a "scoringRubric" array of 2-3 criteria with numeric weights summing to 1.0.'
+    );
+  }
+
+  const strictScopeRule =
+    uniqueTypes.length === 1
+      ? `STRICT QUESTION TYPE REQUIREMENT: Every single one of the ${params.count} questions MUST have type="${uniqueTypes[0]}". Do NOT generate any other question type.`
+      : `STRICT QUESTION TYPE REQUIREMENT: Generate ONLY questions whose "type" is one of: ${uniqueTypes.join(', ')}. Include a balanced mix of ONLY these selected types and NEVER generate any unselected question type.`;
+
+  const exclusionBlock =
+    params.excludePrompts && params.excludePrompts.length > 0
+      ? `\nDo NOT repeat or paraphrase any of these already-generated questions:\n${params.excludePrompts
+          .map((p, i) => `${i + 1}. ${p}`)
+          .join('\n')}\n`
+      : '';
+
+  const systemInstruction = [
+    'You are an exam-prep quiz author. Every question MUST be grounded strictly in the provided pages with an accurate pageRef integer.',
+    strictScopeRule,
+    ...typeRules,
+  ].join(' ');
+
+  const contents = `Generate exactly ${params.count} quiz questions at ${params.effectiveDifficulty.toUpperCase()} difficulty from "${params.title}".
+Selected question type(s) ONLY: ${uniqueTypes.join(', ')}
+${params.adaptiveInstruction}${exclusionBlock}
+
+Document pages:
+${params.contextText}`;
+
+  return { systemInstruction, contents, uniqueTypes };
+}
+
+export function filterAndNormalizeGeneratedQuestions(params: {
+  rawQuestions: unknown[];
+  allowedTypes: QuizQuestionType[];
+  totalPages: number;
+  maxCount: number;
+  startIndex?: number;
+}): QuizQuestionInput[] {
+  const allowedSet = new Set<QuizQuestionType>(params.allowedTypes);
+  const startIndex = params.startIndex ?? 0;
+  const normalized: QuizQuestionInput[] = [];
+
+  for (const item of params.rawQuestions) {
+    if (normalized.length >= params.maxCount) break;
+    if (!item || typeof item !== 'object') continue;
+    const q = item as Record<string, unknown>;
+
+    const qType = normalizeQuestionType(q.type);
+    if (!qType || !allowedSet.has(qType)) {
+      continue;
+    }
+
+    const prompt = String(q.prompt || '').trim().slice(0, 600);
+    if (!prompt) continue;
+
+    let options: string[] = [];
+    let correctAnswer = String(q.correctAnswer || '').trim();
+    let referenceAnswer = String(q.referenceAnswer || '').trim();
+    let scoringRubric: RubricCriterionInput[] = [];
+
+    if (qType === 'mcq') {
+      const rawOpts = Array.isArray(q.options)
+        ? q.options.map((o) => String(o || '').trim()).filter((o) => o.length > 0)
+        : [];
+      const dedupedOpts: string[] = [];
+      for (const opt of rawOpts) {
+        if (!dedupedOpts.some((existing) => existing.toLowerCase() === opt.toLowerCase())) {
+          dedupedOpts.push(opt);
+        }
+      }
+      if (dedupedOpts.length < 2) {
+        continue;
+      }
+      options = dedupedOpts.slice(0, 4);
+      const exactMatch = options.find((o) => o === correctAnswer);
+      const ciMatch = options.find((o) => o.toLowerCase() === correctAnswer.toLowerCase());
+      correctAnswer = exactMatch ?? ciMatch ?? options[0];
+      referenceAnswer = correctAnswer.slice(0, 800);
+      scoringRubric = [];
+    } else if (qType === 'true_false') {
+      const lowerAns = correctAnswer.toLowerCase();
+      if (!lowerAns.startsWith('t') && !lowerAns.startsWith('f')) {
+        continue;
+      }
+      options = ['True', 'False'];
+      correctAnswer = lowerAns.startsWith('f') ? 'False' : 'True';
+      referenceAnswer = correctAnswer;
+      scoringRubric = [];
+    } else {
+      options = [];
+      const fallbackRef = referenceAnswer || correctAnswer || String(q.explanation || '').trim();
+      if (!fallbackRef) {
+        continue;
+      }
+      correctAnswer = '';
+      referenceAnswer = fallbackRef.slice(0, 800);
+      scoringRubric =
+        Array.isArray(q.scoringRubric) && q.scoringRubric.length > 0
+          ? q.scoringRubric.slice(0, 4).map((r: any) => ({
+              criterion: String(r?.criterion || 'Addresses core concept'),
+              weight: Number(r?.weight) > 0 ? Number(r.weight) : 0.5,
+            }))
+          : [{ criterion: 'Captures the core definition or mechanism from the text', weight: 1.0 }];
+    }
+
+    const rawPage = Math.round(Number(q.pageRef) || 1);
+    const pageRef = Math.max(1, Math.min(Math.max(1, params.totalPages), rawPage));
+
+    normalized.push({
+      id: `q_${startIndex + normalized.length + 1}`,
+      type: qType,
+      prompt,
+      options,
+      correctAnswer,
+      referenceAnswer,
+      scoringRubric,
+      explanation: String(q.explanation || '').trim().slice(0, 800),
+      topic: String(q.topic || 'Core Concepts').trim().slice(0, 120) || 'Core Concepts',
+      pageRef,
+    });
+  }
+
+  return normalized;
+}
+
 export function summarizeQuizOutcome(
   questions: QuizQuestionInput[],
   results: QuestionGradeOutcome[]

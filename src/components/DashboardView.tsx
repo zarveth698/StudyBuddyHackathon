@@ -7,6 +7,7 @@ import {
   FileUp,
   TrendingUp,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import type { StudyDocument, StudyQuiz, StudyStudioTab, UserProfile } from '../types.ts';
 
 interface DashboardViewProps {
@@ -39,20 +40,25 @@ export function DashboardView({
       : 0;
 
   return (
-    <div className="max-w-6xl mx-auto p-6 lg:p-8 space-y-8">
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2 }}
+      className="max-w-6xl mx-auto p-6 lg:p-8 space-y-8"
+    >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#0B1528] tracking-tight font-display">
-            Study Progress Dashboard
+          <h1 className="text-2xl font-bold tracking-tight font-display">
+            <span className="text-brand-gradient">Study Progress Dashboard</span>
           </h1>
-          <p className="text-sm text-slate-600 mt-1">
+          <p className="text-sm text-[#AEB4BC] mt-1">
             Track completed quizzes, weak topics, and recent study documents
           </p>
         </div>
         <button
           type="button"
           onClick={onOpenUpload}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#121212] bg-brand-gradient hover:brightness-105 rounded-lg transition-all duration-200 whitespace-nowrap shrink-0 shadow-sm"
         >
           <FileUp className="w-4 h-4" />
           Upload Study PDF
@@ -60,68 +66,68 @@ export function DashboardView({
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-1">
-          <div className="text-xs font-medium text-slate-500">Study Documents</div>
-          <div className="text-2xl font-bold text-[#0B1528] font-mono tabular-nums">
+        <div className="bg-[#242424] border border-[#383838] hover:border-[#4D4D4D] rounded-xl p-5 space-y-1 transition-colors duration-200">
+          <div className="text-xs font-medium text-[#AEB4BC]">Study Documents</div>
+          <div className="text-2xl font-bold text-[#F5F5F5] font-mono tabular-nums">
             {documents.length}
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-1">
-          <div className="text-xs font-medium text-slate-500">Quizzes Completed</div>
-          <div className="text-2xl font-bold text-[#0B1528] font-mono tabular-nums">
+        <div className="bg-[#242424] border border-[#383838] hover:border-[#4D4D4D] rounded-xl p-5 space-y-1 transition-colors duration-200">
+          <div className="text-xs font-medium text-[#AEB4BC]">Quizzes Completed</div>
+          <div className="text-2xl font-bold text-[#F5F5F5] font-mono tabular-nums">
             {completedQuizzes.length}
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-1">
-          <div className="text-xs font-medium text-slate-500">Average Quiz Score</div>
-          <div className="text-2xl font-bold text-[#1E3A8A] font-mono tabular-nums">
+        <div className="bg-[#242424] border border-[#383838] hover:border-[#8AB4F8]/40 rounded-xl p-5 space-y-1 transition-colors duration-200">
+          <div className="text-xs font-medium text-[#AEB4BC]">Average Quiz Score</div>
+          <div className="text-2xl font-bold text-[#8AB4F8] font-mono tabular-nums">
             {completedQuizzes.length > 0 ? `${avgScore}%` : '—'}
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-1">
-          <div className="text-xs font-medium text-slate-500">Weak Topics to Review</div>
-          <div className="text-2xl font-bold text-[#6D28D9] font-mono tabular-nums">
+        <div className="bg-[#242424] border border-[#383838] hover:border-[#FF9800]/50 rounded-xl p-5 space-y-1 transition-colors duration-200">
+          <div className="text-xs font-medium text-[#AEB4BC]">Weak Topics to Review</div>
+          <div className="text-2xl font-bold text-[#FFC107] font-mono tabular-nums">
             {weakTopics.length}
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+        <section className="lg:col-span-5 bg-[#242424] border border-[#383838] rounded-xl p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-900 font-display flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-600" />
+            <h2 className="text-base font-semibold text-[#F5F5F5] font-display flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-[#FFC107]" />
               Weak Topics Priority
             </h2>
-            <span className="text-xs text-slate-500">&lt; 75% accuracy</span>
+            <span className="text-xs text-[#AEB4BC]">&lt; 75% accuracy</span>
           </div>
 
           {weakTopics.length === 0 ? (
             <div className="py-8 text-center space-y-2">
-              <CheckCircle2 className="w-6 h-6 text-emerald-600 mx-auto" />
-              <p className="text-xs text-slate-500 max-w-xs mx-auto">
+              <CheckCircle2 className="w-6 h-6 text-emerald-400 mx-auto" />
+              <p className="text-xs text-[#AEB4BC] max-w-xs mx-auto">
                 {completedQuizzes.length === 0
                   ? 'Complete your first quiz to identify concepts that need extra review.'
                   : 'Great work—no weak topics below 75% accuracy right now.'}
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[#383838]">
               {weakTopics.slice(0, 6).map((wt) => (
                 <div
                   key={`${wt.documentId}_${wt.topic}`}
                   className="py-3 flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <div className="text-sm font-medium text-slate-900 truncate">{wt.topic}</div>
-                    <div className="text-xs text-slate-500 truncate mt-0.5 font-mono tabular-nums">
+                    <div className="text-sm font-medium text-[#F5F5F5] truncate">{wt.topic}</div>
+                    <div className="text-xs text-[#AEB4BC] truncate mt-0.5 font-mono tabular-nums">
                       {wt.documentTitle} · {wt.accuracy}% ({wt.attempts} attempts)
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => onOpenDocument(wt.documentId, 'quiz')}
-                    className="px-3 py-1.5 text-xs font-semibold text-[#6D28D9] bg-violet-50 hover:bg-violet-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                    className="px-3 py-1.5 text-xs font-semibold text-[#FFC107] bg-[#FF9800]/15 border border-[#FF9800]/30 hover:bg-[#FF9800]/25 rounded-lg transition-colors whitespace-nowrap shrink-0"
                   >
                     Practice
                   </button>
@@ -131,26 +137,26 @@ export function DashboardView({
           )}
         </section>
 
-        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+        <section className="lg:col-span-7 bg-[#242424] border border-[#383838] rounded-xl p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-900 font-display flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-[#1E3A8A]" />
+            <h2 className="text-base font-semibold text-[#F5F5F5] font-display flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-[#8AB4F8]" />
               Recent Quiz History
             </h2>
-            <span className="text-xs font-mono tabular-nums text-slate-500">
+            <span className="text-xs font-mono tabular-nums text-[#AEB4BC]">
               {quizzes.length} total
             </span>
           </div>
 
           {quizzes.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-500">
+            <div className="py-8 text-center text-xs text-[#AEB4BC]">
               Your completed quizzes and scores will appear here.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-500">
+                  <tr className="border-b border-[#383838] text-[#AEB4BC]">
                     <th className="py-2 pr-3 font-medium">Document</th>
                     <th className="py-2 px-3 font-medium">Mode</th>
                     <th className="py-2 px-3 font-medium">Status</th>
@@ -158,23 +164,23 @@ export function DashboardView({
                     <th className="py-2 pl-3 font-medium text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#323232]">
                   {quizzes.slice(0, 8).map((q) => (
-                    <tr key={q.id} className="hover:bg-slate-50">
-                      <td className="py-2.5 pr-3 font-medium text-slate-900 max-w-[180px] truncate">
+                    <tr key={q.id} className="hover:bg-[#2C2C2C] transition-colors">
+                      <td className="py-2.5 pr-3 font-medium text-[#F5F5F5] max-w-[180px] truncate">
                         {q.documentTitle}
                       </td>
-                      <td className="py-2.5 px-3 text-slate-600 capitalize">
+                      <td className="py-2.5 px-3 text-[#AEB4BC] capitalize">
                         {q.effectiveDifficulty}
                       </td>
                       <td className="py-2.5 px-3">
                         <span
                           className={
                             q.status === 'completed'
-                              ? 'text-emerald-700 font-medium'
+                              ? 'text-emerald-400 font-medium'
                               : q.status === 'pending_retry'
-                                ? 'text-amber-700 font-medium'
-                                : 'text-slate-600'
+                                ? 'text-[#FFC107] font-medium'
+                                : 'text-[#AEB4BC]'
                           }
                         >
                           {q.status === 'completed'
@@ -184,7 +190,7 @@ export function DashboardView({
                               : 'In Progress'}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-slate-900">
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-[#F5F5F5]">
                         {q.status === 'completed' || q.status === 'pending_retry'
                           ? `${q.scorePercent}%`
                           : '—'}
@@ -193,7 +199,7 @@ export function DashboardView({
                         <button
                           type="button"
                           onClick={() => onOpenDocument(q.documentId, 'quiz')}
-                          className="text-[#1E3A8A] hover:text-[#6D28D9] font-medium hover:underline whitespace-nowrap"
+                          className="text-[#8AB4F8] hover:text-[#A8C7FA] font-medium hover:underline whitespace-nowrap transition-colors"
                         >
                           Open
                         </button>
@@ -209,24 +215,24 @@ export function DashboardView({
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-900 font-display">
+          <h2 className="text-base font-semibold text-[#F5F5F5] font-display">
             Your Study Library
           </h2>
         </div>
 
         {documents.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
-            <BookOpen className="w-8 h-8 text-[#6D28D9] mx-auto" />
-            <h3 className="text-base font-semibold text-slate-900">
+          <div className="bg-[#242424] border border-[#383838] rounded-xl p-10 text-center space-y-3">
+            <BookOpen className="w-8 h-8 text-[#FF9800] mx-auto" />
+            <h3 className="text-base font-semibold text-[#F5F5F5]">
               Upload your first PDF to start studying
             </h3>
-            <p className="text-sm text-slate-500 max-w-md mx-auto">
-              Study Buddy will extract pages, sync your PDF to Firebase Storage, and generate summaries, exam topics, flashcards, quizzes, and grounded Q&amp;A.
+            <p className="text-sm text-[#AEB4BC] max-w-md mx-auto">
+              Study Buddy will extract pages, sync your PDF to the cloud, and generate summaries, exam topics, flashcards, quizzes, and grounded Q&amp;A.
             </p>
             <button
               type="button"
               onClick={onOpenUpload}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#0B1528] hover:bg-[#172554] rounded-lg transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-[#121212] bg-brand-gradient hover:brightness-105 rounded-lg transition-all duration-200"
             >
               <FileUp className="w-4 h-4" />
               Upload PDF
@@ -239,24 +245,34 @@ export function DashboardView({
                 key={doc.id}
                 type="button"
                 onClick={() => onOpenDocument(doc.id, 'overview')}
-                className="text-left bg-white border border-slate-200 hover:border-violet-400 rounded-xl p-5 transition-colors flex flex-col justify-between gap-4 group"
+                className="text-left bg-[#242424] border border-[#383838] hover:border-[#FF9800]/60 hover:bg-[#2A2A2A] rounded-xl p-5 transition-all duration-200 flex flex-col justify-between gap-4 group"
               >
                 <div className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
-                    <FileText className="w-5 h-5 text-[#1E3A8A] shrink-0" />
-                    <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#6D28D9] transition-colors shrink-0" />
+                    <FileText className="w-5 h-5 text-[#FF9800] shrink-0" />
+                    <ArrowRight className="w-4 h-4 text-[#AEB4BC] group-hover:text-[#FFC107] group-hover:translate-x-0.5 transition-all shrink-0" />
                   </div>
-                  <h3 className="text-sm font-semibold text-slate-900 line-clamp-2">
+                  <h3 className="text-sm font-semibold text-[#F5F5F5] line-clamp-2">
                     {doc.title}
                   </h3>
-                  <div className="text-xs text-slate-500 font-mono tabular-nums">
+                  <div className="text-xs text-[#AEB4BC] font-mono tabular-nums">
                     {doc.pageCount} pages · {formatBytes(doc.fileSizeBytes)} ·{' '}
                     {doc.chapters.length} chapters
                   </div>
                 </div>
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-medium text-[#6D28D9]">
-                  <span>Open Split-Screen Studio</span>
-                  <span>
+                <div className="pt-3 border-t border-[#383838] flex items-center justify-between text-xs font-medium">
+                  <span className="text-[#8AB4F8] group-hover:text-[#A8C7FA] transition-colors">
+                    Open Split-Screen Studio
+                  </span>
+                  <span
+                    className={
+                      doc.processingStatus === 'ready'
+                        ? 'text-emerald-400'
+                        : doc.processingStatus === 'failed'
+                          ? 'text-rose-400'
+                          : 'text-[#FFC107]'
+                    }
+                  >
                     {doc.processingStatus === 'ready'
                       ? 'Ready'
                       : doc.processingStatus === 'failed'
@@ -269,6 +285,6 @@ export function DashboardView({
           </div>
         )}
       </section>
-    </div>
+    </motion.div>
   );
 }

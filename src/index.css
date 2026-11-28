@@ -5,12 +5,27 @@
     --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --bg-main: #121212;
+    --bg-sidebar: #1E1E1E;
+    --bg-card: #242424;
+    --border-subtle: #383838;
+    --text-primary: #F5F5F5;
+    --text-secondary: #AEB4BC;
+    --accent-orange: #FF9800;
+    --accent-yellow: #FFC107;
+    --link-blue: #8AB4F8;
   }
 
   html {
     font-family: var(--font-body);
-    color: #0f172a;
-    background-color: #f8fafc;
+    color: var(--text-primary);
+    background-color: var(--bg-main);
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--bg-main);
+    color: var(--text-primary);
   }
 
   h1, h2, h3, h4, .font-display {
@@ -20,9 +35,44 @@
   code, pre, .font-mono {
     font-family: var(--font-mono);
   }
+
+  *:focus-visible {
+    outline: 2px solid #8AB4F8;
+    outline-offset: 2px;
+  }
 }
 
-/* Custom utility classes for 3D flashcard flip and clean scrollbars */
+.text-brand-gradient {
+  background-image: linear-gradient(135deg, #FF9800 0%, #FFC107 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.bg-brand-gradient {
+  background-image: linear-gradient(135deg, #FF9800 0%, #FFC107 100%);
+}
+
+/* Custom dark scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #121212;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #383838;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #4e4e4e;
+}
+
+/* Custom utility classes for 3D flashcard flip */
 .perspective-1000 {
   perspective: 1000px;
 }

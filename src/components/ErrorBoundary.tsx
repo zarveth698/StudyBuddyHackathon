@@ -29,15 +29,15 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-          <div className="max-w-lg w-full bg-white border border-slate-200 rounded-xl p-8 space-y-4">
-            <div className="flex items-center gap-3 text-red-700">
+        <div className="min-h-screen bg-[#121212] text-[#F5F5F5] flex items-center justify-center p-6">
+          <div className="max-w-lg w-full bg-[#242424] border border-[#383838] rounded-xl p-8 space-y-4">
+            <div className="flex items-center gap-3 text-rose-400">
               <AlertTriangle className="w-6 h-6 shrink-0" />
-              <h1 className="text-lg font-semibold text-slate-900">
+              <h1 className="text-lg font-semibold text-[#F5F5F5]">
                 Something went wrong in Study Buddy
               </h1>
             </div>
-            <p className="text-sm text-slate-600 leading-relaxed break-words">
+            <p className="text-sm text-[#AEB4BC] leading-relaxed break-words">
               {this.state.message}
             </p>
             <button
@@ -46,7 +46,7 @@ export class ErrorBoundary extends React.Component<
                 this.setState({ hasError: false, message: '' });
                 window.location.reload();
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-950 hover:bg-blue-900 rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-[#121212] bg-brand-gradient hover:brightness-105 rounded-lg transition-all duration-200 whitespace-nowrap"
             >
               <RotateCcw className="w-4 h-4" />
               Reload Study Buddy

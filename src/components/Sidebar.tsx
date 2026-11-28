@@ -63,17 +63,17 @@ export function Sidebar({
   }
 
   const sidebarContent = (
-    <aside className="w-[272px] h-full bg-[#0B1528] text-slate-100 flex flex-col border-r border-slate-800/80 select-none">
-      <div className="px-5 py-4 border-b border-slate-800/80 flex items-center justify-between">
+    <aside className="w-[272px] h-full bg-[#1E1E1E] text-[#F5F5F5] flex flex-col border-r border-[#383838] select-none">
+      <div className="px-5 py-4 border-b border-[#383838] flex items-center justify-between">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-violet-600/20 border border-violet-500/30 flex items-center justify-center shrink-0">
-            <GraduationCap className="w-4 h-4 text-violet-300" />
+          <div className="w-8 h-8 rounded-lg bg-brand-gradient text-[#121212] flex items-center justify-center shrink-0 shadow-sm">
+            <GraduationCap className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <div className="text-base font-bold text-white tracking-tight font-display truncate">
+            <div className="text-base font-bold text-[#F5F5F5] tracking-tight font-display truncate">
               Study Buddy
             </div>
-            <div className="text-[11px] text-slate-400 truncate">
+            <div className="text-[11px] text-[#AEB4BC] truncate">
               AI Study Assistant
             </div>
           </div>
@@ -82,7 +82,7 @@ export function Sidebar({
           type="button"
           onClick={onCloseMobile}
           aria-label="Close sidebar"
-          className="lg:hidden p-1.5 text-slate-400 hover:text-white rounded-md"
+          className="lg:hidden p-1.5 text-[#AEB4BC] hover:text-[#F5F5F5] hover:bg-[#242424] rounded-md transition-colors"
         >
           <X className="w-4 h-4" />
         </button>
@@ -95,7 +95,7 @@ export function Sidebar({
             onOpenUpload();
             onCloseMobile();
           }}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg transition-colors whitespace-nowrap"
+          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#121212] bg-brand-gradient hover:brightness-105 rounded-lg transition-all duration-200 whitespace-nowrap shadow-sm"
         >
           <Plus className="w-4 h-4" />
           Upload Study PDF
@@ -107,39 +107,43 @@ export function Sidebar({
             onSelectDashboard();
             onCloseMobile();
           }}
-          className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
+          className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-lg border transition-all duration-150 whitespace-nowrap ${
             activeView === 'dashboard'
-              ? 'bg-slate-800/90 text-white'
-              : 'text-slate-300 hover:bg-slate-800/50 hover:text-white'
+              ? 'bg-[#242424] border-[#FF9800]/40 text-[#FFC107]'
+              : 'border-transparent text-[#AEB4BC] hover:bg-[#242424] hover:text-[#F5F5F5]'
           }`}
         >
-          <BarChart3 className="w-4 h-4 text-violet-300 shrink-0" />
+          <BarChart3
+            className={`w-4 h-4 shrink-0 ${
+              activeView === 'dashboard' ? 'text-[#FF9800]' : 'text-[#AEB4BC]'
+            }`}
+          />
           Progress Dashboard
         </button>
       </div>
 
       <div className="px-4 pb-2">
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-[#AEB4BC] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter documents..."
             aria-label="Filter study documents"
-            className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-900/90 border border-slate-700/80 rounded-md text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-violet-500"
+            className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#121212] border border-[#383838] rounded-md text-[#F5F5F5] placeholder:text-[#8E959E] focus:outline-none focus:border-[#8AB4F8] transition-colors"
           />
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
-        <div className="px-2 py-1 text-[11px] font-medium text-slate-400 flex items-center justify-between">
+        <div className="px-2 py-1 text-[11px] font-medium text-[#AEB4BC] flex items-center justify-between">
           <span>Study Library</span>
           <span className="font-mono tabular-nums">{documents.length}</span>
         </div>
 
         {filteredDocs.length === 0 ? (
-          <div className="px-2 py-6 text-xs text-slate-500 text-center">
+          <div className="px-2 py-6 text-xs text-[#8E959E] text-center">
             {documents.length === 0
               ? 'No PDFs uploaded yet.'
               : 'No matching documents.'}
@@ -153,10 +157,10 @@ export function Sidebar({
             return (
               <div
                 key={doc.id}
-                className={`group rounded-lg border transition-colors ${
+                className={`group rounded-lg border transition-all duration-150 ${
                   isSelected
-                    ? 'bg-slate-800/90 border-violet-500/40'
-                    : 'border-transparent hover:bg-slate-800/40'
+                    ? 'bg-[#242424] border-[#FF9800]/50'
+                    : 'border-transparent hover:bg-[#242424]/70 hover:border-[#383838]'
                 }`}
               >
                 <div className="flex items-start gap-2.5 p-2.5">
@@ -170,14 +174,18 @@ export function Sidebar({
                   >
                     <FileText
                       className={`w-4 h-4 mt-0.5 shrink-0 ${
-                        isSelected ? 'text-violet-300' : 'text-slate-400'
+                        isSelected ? 'text-[#FF9800]' : 'text-[#AEB4BC]'
                       }`}
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-medium text-slate-100 truncate">
+                      <div
+                        className={`text-xs font-medium truncate ${
+                          isSelected ? 'text-[#F5F5F5]' : 'text-[#E2E4E8]'
+                        }`}
+                      >
                         {doc.title}
                       </div>
-                      <div className="text-[11px] text-slate-400 mt-0.5 font-mono tabular-nums truncate">
+                      <div className="text-[11px] text-[#AEB4BC] mt-0.5 font-mono tabular-nums truncate">
                         {doc.pageCount}p · {formatBytes(doc.fileSizeBytes)}
                         {doc.processingStatus === 'failed' ? ' · Failed' : ''}
                       </div>
@@ -192,7 +200,7 @@ export function Sidebar({
                         setConfirmDeleteId(doc.id);
                       }}
                       aria-label={`Delete ${doc.title}`}
-                      className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 text-slate-400 hover:text-red-400 rounded transition-opacity shrink-0"
+                      className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 text-[#AEB4BC] hover:text-rose-400 rounded transition-opacity shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -201,13 +209,13 @@ export function Sidebar({
 
                 {isConfirming && (
                   <div className="px-2.5 pb-2.5 flex items-center justify-between gap-2 text-[11px]">
-                    <span className="text-red-300">Delete PDF &amp; notes?</span>
+                    <span className="text-rose-300">Delete PDF &amp; notes?</span>
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(null)}
                         disabled={isDeleting}
-                        className="px-2 py-0.5 rounded bg-slate-700 text-slate-200 hover:bg-slate-600"
+                        className="px-2 py-0.5 rounded bg-[#383838] text-[#F5F5F5] hover:bg-[#4A4A4A] transition-colors"
                       >
                         Cancel
                       </button>
@@ -215,7 +223,7 @@ export function Sidebar({
                         type="button"
                         onClick={() => handleConfirmDelete(doc)}
                         disabled={isDeleting}
-                        className="px-2 py-0.5 rounded bg-red-600 text-white hover:bg-red-500 disabled:opacity-60"
+                        className="px-2 py-0.5 rounded bg-rose-600 text-white hover:bg-rose-500 disabled:opacity-60 transition-colors"
                       >
                         {isDeleting ? '...' : 'Delete'}
                       </button>
@@ -228,25 +236,25 @@ export function Sidebar({
         )}
       </div>
 
-      <div className="p-4 border-t border-slate-800/80 flex items-center justify-between gap-3">
+      <div className="p-4 border-t border-[#383838] flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           {profile?.photoURL ? (
             <img
               src={profile.photoURL}
               alt={profile.displayName || 'User avatar'}
               referrerPolicy="no-referrer"
-              className="w-8 h-8 rounded-full object-cover border border-slate-700 shrink-0"
+              className="w-8 h-8 rounded-full object-cover border border-[#383838] shrink-0"
             />
           ) : (
-            <div className="w-8 h-8 rounded-full bg-slate-800 text-slate-200 text-xs font-semibold flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-full bg-[#242424] border border-[#383838] text-[#F5F5F5] text-xs font-semibold flex items-center justify-center shrink-0">
               {(profile?.displayName || 'S').charAt(0).toUpperCase()}
             </div>
           )}
           <div className="min-w-0">
-            <div className="text-xs font-medium text-white truncate">
+            <div className="text-xs font-medium text-[#F5F5F5] truncate">
               {profile?.displayName || 'Student'}
             </div>
-            <div className="text-[11px] text-slate-400 truncate">
+            <div className="text-[11px] text-[#AEB4BC] truncate">
               {profile?.email || ''}
             </div>
           </div>
@@ -256,7 +264,7 @@ export function Sidebar({
           onClick={onSignOut}
           title="Sign out"
           aria-label="Sign out"
-          className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors shrink-0"
+          className="p-2 text-[#AEB4BC] hover:text-[#F5F5F5] hover:bg-[#242424] rounded-lg transition-colors shrink-0"
         >
           <LogOut className="w-4 h-4" />
         </button>
@@ -270,7 +278,7 @@ export function Sidebar({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-slate-950/60"
+            className="fixed inset-0 bg-black/75"
             onClick={onCloseMobile}
             aria-hidden="true"
           />

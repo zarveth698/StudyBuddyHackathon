@@ -258,14 +258,14 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
   const isBusy = ['validating', 'extracting', 'uploading', 'indexing', 'analyzing'].includes(stage);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60">
-      <div className="bg-white border border-slate-200 rounded-xl max-w-xl w-full p-6 space-y-5 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+      <div className="bg-[#242424] border border-[#383838] rounded-xl max-w-xl w-full p-6 space-y-5 shadow-2xl text-[#F5F5F5]">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900 font-display">
-              Upload Study Material
+            <h2 className="text-lg font-semibold font-display">
+              <span className="text-brand-gradient">Upload Study Material</span>
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-[#AEB4BC] mt-0.5">
               PDF up to 50 MB · Up to 500 pages · Synced securely to your cloud library
             </p>
           </div>
@@ -279,7 +279,7 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
             }}
             disabled={isBusy}
             aria-label="Close upload dialog"
-            className="p-1.5 text-slate-400 hover:text-slate-700 disabled:opacity-40 rounded-lg"
+            className="p-1.5 text-[#AEB4BC] hover:text-[#F5F5F5] hover:bg-[#2F2F2F] disabled:opacity-40 rounded-lg transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -300,8 +300,8 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
             }}
             className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors ${
               dragOver
-                ? 'border-violet-600 bg-violet-50/60'
-                : 'border-slate-300 bg-slate-50 hover:border-slate-400'
+                ? 'border-[#FF9800] bg-[#FF9800]/10'
+                : 'border-[#383838] bg-[#181818] hover:border-[#525252]'
             }`}
           >
             <input
@@ -315,47 +315,47 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
                 e.target.value = '';
               }}
             />
-            <FileUp className="w-8 h-8 text-[#6D28D9] mx-auto mb-3" />
-            <p className="text-sm font-medium text-slate-900">
+            <FileUp className="w-8 h-8 text-[#FF9800] mx-auto mb-3" />
+            <p className="text-sm font-medium text-[#F5F5F5]">
               Drop your lecture notes or textbook PDF here
             </p>
-            <p className="text-xs text-slate-500 mt-1 mb-4">
+            <p className="text-xs text-[#AEB4BC] mt-1 mb-4">
               Selectable text PDFs work best for AI analysis, page citations, and quizzes
             </p>
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="px-4 py-2 text-sm font-semibold text-white bg-[#0B1528] hover:bg-[#172554] rounded-lg transition-colors"
+              className="px-4 py-2 text-sm font-semibold text-[#121212] bg-brand-gradient hover:brightness-105 rounded-lg transition-all duration-200"
             >
               Choose PDF File
             </button>
           </div>
         ) : (
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 space-y-4">
+          <div className="bg-[#181818] border border-[#383838] rounded-xl p-6 space-y-4">
             <div className="flex items-center gap-3">
               {stage === 'complete' ? (
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
               ) : (
-                <Loader2 className="w-5 h-5 text-[#6D28D9] animate-spin shrink-0" />
+                <Loader2 className="w-5 h-5 text-[#FF9800] animate-spin shrink-0" />
               )}
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold text-slate-900">{statusNote}</div>
+                <div className="text-sm font-semibold text-[#F5F5F5]">{statusNote}</div>
                 {stage === 'extracting' && extractProgress.total > 0 && (
-                  <div className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
+                  <div className="text-xs text-[#AEB4BC] font-mono tabular-nums mt-0.5">
                     Page {extractProgress.current} of {extractProgress.total}
                   </div>
                 )}
                 {stage === 'uploading' && (
-                  <div className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
+                  <div className="text-xs text-[#AEB4BC] font-mono tabular-nums mt-0.5">
                     {uploadPercent}% synced to cloud
                   </div>
                 )}
               </div>
             </div>
 
-            <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+            <div className="w-full h-2 bg-[#383838] rounded-full overflow-hidden">
               <div
-                className="h-full bg-[#6D28D9] transition-all duration-200"
+                className="h-full bg-brand-gradient transition-all duration-200"
                 style={{
                   width:
                     stage === 'validating'
@@ -376,14 +376,14 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
         )}
 
         {warningMsg && (
-          <div className="p-3.5 rounded-lg border border-amber-200 bg-amber-50 text-xs text-amber-900">
+          <div className="p-3.5 rounded-lg border border-[#FFC107]/30 bg-[#FFC107]/10 text-xs text-[#FFC107]">
             {warningMsg}
           </div>
         )}
 
         {errorMsg && (
-          <div className="p-4 rounded-lg border border-red-200 bg-red-50 space-y-3">
-            <div className="flex items-start gap-2.5 text-sm text-red-800">
+          <div className="p-4 rounded-lg border border-rose-500/30 bg-rose-500/10 space-y-3">
+            <div className="flex items-start gap-2.5 text-sm text-rose-300">
               <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
               <span>{errorMsg}</span>
             </div>
@@ -392,7 +392,7 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
                 <button
                   type="button"
                   onClick={handleRetry}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-red-700 hover:bg-red-800 rounded-md transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 rounded-md transition-colors"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   Retry {pendingContext.failedStep === 'upload' ? 'Cloud Upload' : pendingContext.failedStep === 'index' ? 'Indexing' : 'AI Analysis'}
