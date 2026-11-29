@@ -1,5 +1,6 @@
 import { AlertCircle, Loader2, MessageSquare, Send, ShieldCheck } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { sanitizeUserFacingError } from '../services/authValidation.ts';
 import { saveChatMessage, subscribeChatMessages } from '../services/firestoreSync.ts';
 import { streamPdfChat } from '../services/studyApi.ts';
 import type { ChatMessageItem, CitationRef, ExtractedPage, StudyDocument } from '../types.ts';
@@ -61,13 +62,13 @@ export function ChatWithPdfTab({
           });
         });
       },
-      (err) => setErrorMsg(err.message)
+      (err) => setErrorMsg(sanitizeUserFacingError(err.message, 'Unable to load chat messages.'))
     );
     return () => unsub();
   }, [uid, document.id]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    bottomRef.current?.scrollIntoView({ behavior: streamingText ? 'auto' : 'smooth' });
   }, [messages.length, streamingText, sending]);
 
   async function handleSend(e: React.FormEvent) {
@@ -175,7 +176,12 @@ export function ChatWithPdfTab({
     } catch (err) {
       if (abortController.signal.aborted) return;
       setStreamingText('');
-      setErrorMsg(err instanceof Error ? err.message : 'Could not complete PDF chat request.');
+      setErrorMsg(
+        sanitizeUserFacingError(
+          err instanceof Error ? err.message : null,
+          'Could not complete PDF chat request.'
+        )
+      );
     } finally {
       setSending(false);
     }
@@ -205,34 +211,26 @@ export function ChatWithPdfTab({
   return (
     <div className="flex flex-col h-full min-h-[460px]">
       <div className="pb-3 border-b border-[#383838] flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold font-display">
-            <span className="text-brand-gradient">Chat with PDF</span>
-          </h2>
-          <p className="text-xs text-[#AEB4BC]">
-            Answers are strictly grounded in this PDF with clickable page references
-          </p>
-        </div>
+        <h2 className="text-lg font-semibold font-display">
+          <span className="text-brand-gradient">Chat with PDF</span>
+        </h2>
         <div className="hidden sm:flex items-center gap-1.5 text-xs text-[#AEB4BC]">
           <ShieldCheck className="w-4 h-4 text-emerald-400" />
-          <span>Grounded mode</span>
+          <span>Page-cited answers</span>
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto py-4 space-y-4">
         {messages.length === 0 && !streamingText && !sending ? (
-          <div className="bg-[#242424] border border-[#383838] rounded-xl p-8 text-center space-y-3 my-4">
-            <MessageSquare className="w-7 h-7 text-[#FF9800] mx-auto" />
+          <div className="bg-[#242424] border border-[#383838] rounded-xl p-7 text-center space-y-3 my-4">
+            <MessageSquare className="w-6 h-6 text-[#FF9800] mx-auto" />
             <div className="text-sm font-semibold font-secondary text-[#F5F5F5]">
               Ask anything about &ldquo;{document.title}&rdquo;
             </div>
-            <p className="text-xs font-body text-[#AEB4BC] max-w-md mx-auto">
-              Every response cites specific PDF pages. Questions outside the document are clearly flagged rather than guessed.
-            </p>
-            <div className="flex flex-wrap justify-center gap-2 pt-2">
+            <div className="flex flex-wrap justify-center gap-2 pt-1">
               {[
-                'What are the main arguments in this document?',
-                'List the key formulas or definitions with page numbers.',
+                'Summarize the main takeaways',
+                'List key formulas or definitions',
               ].map((suggestion) => (
                 <button
                   key={suggestion}

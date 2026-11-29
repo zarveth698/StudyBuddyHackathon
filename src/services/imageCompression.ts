@@ -2,8 +2,8 @@ import type { AttachedImageDraft } from '../types.ts';
 
 export async function processAndCompressImage(
   file: File,
-  maxDimension = 1280,
-  quality = 0.82
+  maxDimension = 1024,
+  quality = 0.76
 ): Promise<AttachedImageDraft> {
   return new Promise((resolve, reject) => {
     // If not an image, reject

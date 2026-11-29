@@ -1,5 +1,6 @@
 import { AlertCircle, CheckCircle2, FileUp, Loader2, RefreshCw, X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { sanitizeUserFacingError } from '../services/authValidation.ts';
 import {
   createStudyDocumentRecord,
   saveDocumentAnalysis,
@@ -120,11 +121,14 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
       pageCount = extracted.pageCount;
       pages = extracted.pages;
       isLikelyScanned = extracted.isLikelyScanned;
-      await extracted.pdfProxy.cleanup();
+      void extracted.pdfProxy.cleanup();
     } catch (err) {
       setStage('error');
       setErrorMsg(
-        err instanceof Error ? err.message : 'Failed to parse PDF document.'
+        sanitizeUserFacingError(
+          err instanceof Error ? err.message : null,
+          'Failed to parse PDF document.'
+        )
       );
       return;
     }
@@ -251,7 +255,10 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
       const failedStep: 'upload' | 'index' | 'analyze' =
         caught?.step ?? (!storagePath ? 'upload' : !chunksSaved ? 'index' : 'analyze');
       const rawErr = caught?.err ?? caught;
-      const msg = rawErr instanceof Error ? rawErr.message : 'Processing failed.';
+      const msg = sanitizeUserFacingError(
+        rawErr instanceof Error ? rawErr.message : null,
+        'Processing failed. Please retry.'
+      );
 
       if (docRecordCreated) {
         try {
@@ -292,11 +299,9 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
         <div className="flex items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold font-display">
-              <span className="text-brand-gradient">Upload Study Material</span>
+              <span className="text-brand-gradient">Upload Study PDF</span>
             </h2>
-            <p className="text-xs text-[#AEB4BC] mt-0.5">
-              PDF up to 50 MB · Up to 500 pages · Fast parallel processing
-            </p>
+            <p className="text-xs text-[#AEB4BC] mt-0.5">Max 50 MB · 500 pages</p>
           </div>
           <button
             type="button"
@@ -345,18 +350,15 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
               }}
             />
             <FileUp className="w-8 h-8 text-[#FF9800] mx-auto mb-3" />
-            <p className="text-sm font-medium text-[#F5F5F5]">
-              Drop your lecture notes or textbook PDF here
-            </p>
-            <p className="text-xs text-[#AEB4BC] mt-1 mb-4">
-              Selectable text PDFs work best for AI analysis, page citations, and quizzes
+            <p className="text-sm font-medium text-[#F5F5F5] mb-4">
+              Drop your PDF here or select a file
             </p>
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
               className="px-4 py-2 text-sm font-semibold text-[#121212] bg-brand-gradient hover:brightness-105 rounded-lg transition-all duration-200"
             >
-              Choose PDF File
+              Choose PDF
             </button>
           </div>
         ) : (

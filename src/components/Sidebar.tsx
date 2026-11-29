@@ -79,9 +79,6 @@ export function Sidebar({
             <div className="text-base font-bold text-[#F5F5F5] tracking-tight font-display truncate">
               Study Buddy
             </div>
-            <div className="text-[11px] text-[#AEB4BC] truncate">
-              AI Study Assistant
-            </div>
           </div>
         </div>
         <button
@@ -124,7 +121,7 @@ export function Sidebar({
               activeView === 'dashboard' ? 'text-[#FF9800]' : 'text-[#AEB4BC]'
             }`}
           />
-          Progress Dashboard
+          Dashboard
         </button>
 
         <button

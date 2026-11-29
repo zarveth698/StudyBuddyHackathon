@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { sanitizeUserFacingError } from '../services/authValidation.ts';
 import { loadAllDocumentPages } from '../services/firestoreSync.ts';
 import type {
   ExtractedPage,
@@ -72,7 +73,12 @@ export function StudyWorkspace({
       })
       .catch((err) => {
         if (!cancelled) {
-          setPagesError(err instanceof Error ? err.message : 'Failed to load document pages.');
+          setPagesError(
+            sanitizeUserFacingError(
+              err instanceof Error ? err.message : null,
+              'Failed to load document pages.'
+            )
+          );
         }
       })
       .finally(() => {

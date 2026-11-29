@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { sanitizeUserFacingError } from '../services/authValidation.ts';
 import { processAndCompressImage } from '../services/imageCompression.ts';
 import {
   createAiConversation,
@@ -62,24 +63,16 @@ const DIFFICULTY_OPTIONS: Array<{ value: TutorDifficultyLevel; label: string }> 
 
 const SUGGESTED_PROMPTS = [
   {
-    category: 'Concept Explanation',
-    prompt: 'Explain recursion and base cases step by step with a simple Python example.',
+    category: 'Explain Concept',
+    prompt: 'Explain recursion and base cases with a simple Python example.',
   },
   {
-    category: 'Programming & Debugging',
-    prompt: 'Help me debug why binary search can hit an infinite loop and show the safe mid calculation.',
+    category: 'Debug Code',
+    prompt: 'Show why binary search can hit an infinite loop and how to fix it.',
   },
   {
-    category: 'Practice Questions',
-    prompt: 'Generate 5 MCQs on Object-Oriented Programming with an answer key at the end.',
-  },
-  {
-    category: 'Compare Concepts',
-    prompt: 'Compare TCP vs UDP in simple language with a clear table and real-world examples.',
-  },
-  {
-    category: 'Math & Physics',
-    prompt: 'Walk me through solving a projectile motion problem step by step.',
+    category: 'Practice Quiz',
+    prompt: 'Generate 5 MCQs on Object-Oriented Programming with an answer key.',
   },
   {
     category: 'Revision Notes',
@@ -142,7 +135,7 @@ export function StudyBuddyAiView({ uid, profile }: StudyBuddyAiViewProps) {
     const unsub = subscribeAiConversations(
       uid,
       (list) => setConversations(list),
-      (err) => setErrorMsg(err.message)
+      (err) => setErrorMsg(sanitizeUserFacingError(err.message, 'Unable to load chat history.'))
     );
     return () => unsub();
   }, [uid]);
@@ -170,13 +163,13 @@ export function StudyBuddyAiView({ uid, profile }: StudyBuddyAiViewProps) {
           });
         });
       },
-      (err) => setErrorMsg(err.message)
+      (err) => setErrorMsg(sanitizeUserFacingError(err.message, 'Unable to load messages.'))
     );
     return () => unsub();
   }, [uid, activeConversationId]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    bottomRef.current?.scrollIntoView({ behavior: streamingText ? 'auto' : 'smooth' });
   }, [messages.length, streamingText, sending]);
 
   const activeConversation = useMemo(
@@ -229,11 +222,16 @@ export function StudyBuddyAiView({ uid, profile }: StudyBuddyAiViewProps) {
     setCompressingImages(true);
     try {
       const compressedList = await Promise.all(
-        toProcess.map((f) => processAndCompressImage(f, 1280, 0.82))
+        toProcess.map((f) => processAndCompressImage(f))
       );
       setAttachedImages((prev) => [...prev, ...compressedList]);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to process attached image.');
+      setErrorMsg(
+        sanitizeUserFacingError(
+          err instanceof Error ? err.message : null,
+          'Failed to process attached image.'
+        )
+      );
     } finally {
       setCompressingImages(false);
       if (fileInputRef.current) {
@@ -265,7 +263,12 @@ export function StudyBuddyAiView({ uid, profile }: StudyBuddyAiViewProps) {
         setMessages([]);
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to delete conversation.');
+      setErrorMsg(
+        sanitizeUserFacingError(
+          err instanceof Error ? err.message : null,
+          'Failed to delete conversation.'
+        )
+      );
     } finally {
       setDeletingId(null);
       setConfirmDeleteId(null);
@@ -448,7 +451,10 @@ export function StudyBuddyAiView({ uid, profile }: StudyBuddyAiViewProps) {
         return;
       }
       setErrorMsg(
-        err instanceof Error ? err.message : 'Unable to reach Study Buddy AI right now.'
+        sanitizeUserFacingError(
+          err instanceof Error ? err.message : null,
+          'Unable to reach Study Buddy AI right now.'
+        )
       );
       setLastFailedMessage(trimmed);
     } finally {
@@ -510,9 +516,8 @@ export function StudyBuddyAiView({ uid, profile }: StudyBuddyAiViewProps) {
 
           <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5">
             {conversations.length === 0 ? (
-              <div className="px-3 py-8 text-center text-xs text-[#8E959E] space-y-1">
-                <p>No saved Study Buddy AI conversations yet.</p>
-                <p>Start a conversation on the right to save it here.</p>
+              <div className="px-3 py-8 text-center text-xs text-[#8E959E]">
+                No saved chats yet.
               </div>
             ) : (
               conversations.map((conv) => {
@@ -620,9 +625,6 @@ export function StudyBuddyAiView({ uid, profile }: StudyBuddyAiViewProps) {
                   {activeConversation ? activeConversation.title : 'Study Buddy AI'}
                 </span>
               </h1>
-              <p className="text-xs text-[#AEB4BC] truncate">
-                Standalone personal AI tutor — no PDF required
-              </p>
             </div>
           </div>
 
@@ -677,48 +679,37 @@ export function StudyBuddyAiView({ uid, profile }: StudyBuddyAiViewProps) {
         <div className="flex-1 overflow-y-auto px-4 lg:px-8 py-6">
           <div className="max-w-4xl mx-auto space-y-5">
             {messages.length === 0 && !streamingText && !sending ? (
-              <div className="space-y-6 py-4">
-                <div className="bg-[#242424] border border-[#383838] rounded-2xl p-6 lg:p-8 space-y-4">
-                  <div className="flex items-start gap-4">
-                    <div className="w-11 h-11 rounded-xl bg-brand-gradient text-[#121212] flex items-center justify-center shrink-0 shadow-sm">
-                      <Sparkles className="w-5 h-5" />
-                    </div>
-                    <div className="space-y-1.5">
-                      <h2 className="text-xl font-bold font-display text-[#F5F5F5]">
-                        Hi {firstName}, I&apos;m{' '}
-                        <span className="text-brand-gradient">Study Buddy AI</span>
-                      </h2>
-                      <p className="text-sm text-[#AEB4BC] leading-relaxed">
-                        Ask me anything across Computer Science, Mathematics, Physics, Programming,
-                        or exam preparation—no PDF upload needed. Attach or paste problem screenshots
-                        (equations, code errors, diagrams), choose your difficulty level, and get fast
-                        step-by-step guidance.
-                      </p>
-                    </div>
+              <div className="py-10 space-y-6">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-10 h-10 rounded-xl bg-brand-gradient text-[#121212] flex items-center justify-center shrink-0">
+                    <Sparkles className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-bold font-display text-[#F5F5F5]">
+                      Hi {firstName}, what are we studying?
+                    </h2>
+                    <p className="text-xs text-[#AEB4BC] mt-0.5">
+                      Ask a question or attach problem screenshots.
+                    </p>
                   </div>
                 </div>
 
-                <div className="space-y-3">
-                  <div className="text-xs font-semibold font-secondary uppercase tracking-wider text-[#AEB4BC]">
-                    Suggested Prompts
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {SUGGESTED_PROMPTS.map((item) => (
-                      <button
-                        key={item.category}
-                        type="button"
-                        onClick={() => void sendMessage(item.prompt)}
-                        className="text-left bg-[#242424] border border-[#383838] hover:border-[#FF9800]/60 hover:bg-[#2A2A2A] rounded-xl p-4 transition-all duration-150 space-y-1.5 group"
-                      >
-                        <div className="text-xs font-semibold font-secondary text-[#FFC107] group-hover:text-[#FFD54F]">
-                          {item.category}
-                        </div>
-                        <div className="text-xs font-normal font-body text-[#E2E4E8] leading-relaxed">
-                          {item.prompt}
-                        </div>
-                      </button>
-                    ))}
-                  </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {SUGGESTED_PROMPTS.map((item) => (
+                    <button
+                      key={item.category}
+                      type="button"
+                      onClick={() => void sendMessage(item.prompt)}
+                      className="text-left bg-[#242424] border border-[#383838] hover:border-[#FF9800]/60 hover:bg-[#2A2A2A] rounded-xl p-3.5 transition-colors space-y-1 group"
+                    >
+                      <div className="text-xs font-semibold font-secondary text-[#FFC107]">
+                        {item.category}
+                      </div>
+                      <div className="text-xs font-body text-[#D5D9DF] line-clamp-2">
+                        {item.prompt}
+                      </div>
+                    </button>
+                  ))}
                 </div>
               </div>
             ) : (
@@ -950,7 +941,7 @@ export function StudyBuddyAiView({ uid, profile }: StudyBuddyAiViewProps) {
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
               disabled={sending}
-              placeholder="Ask a question, paste screenshots (Ctrl+V), or request practice questions... (Enter to send, Shift+Enter for new line)"
+              placeholder="Ask a question or paste screenshots (Ctrl+V)..."
               className="flex-1 px-4 py-2.5 text-sm bg-[#121212] border border-[#383838] rounded-xl text-[#F5F5F5] placeholder:text-[#8E959E] focus:outline-none focus:border-[#8AB4F8] resize-none disabled:opacity-60 transition-colors"
             />
             {sending ? (

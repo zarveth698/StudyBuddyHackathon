@@ -132,6 +132,26 @@ function StudyBuddyApp() {
     };
   }, [user]);
 
+  useEffect(() => {
+    if (!user) return;
+    const prefetch = () => {
+      void import('./components/StudyBuddyAiView.tsx');
+      void import('./components/StudyPlannerView.tsx');
+      void import('./components/StudyWorkspace.tsx');
+      void import('./components/UploadPdfModal.tsx');
+    };
+    const w = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(prefetch, { timeout: 1200 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(prefetch, 600);
+    return () => window.clearTimeout(timer);
+  }, [user]);
+
   const activeDocument = useMemo(
     () => documents.find((d) => d.id === activeDocId) ?? null,
     [documents, activeDocId]
@@ -201,12 +221,12 @@ function StudyBuddyApp() {
             </button>
             <div className="text-sm font-medium text-[#AEB4BC] truncate">
               {activeView === 'dashboard'
-                ? 'Overview / Progress Dashboard'
+                ? 'Dashboard'
                 : activeView === 'ai-tutor'
-                  ? 'Study Buddy AI / Personal Tutor'
+                  ? 'Study Buddy AI'
                   : activeView === 'planner'
-                    ? 'Study Planner / Adaptive Schedule'
-                    : `Study Studio / ${activeDocument?.title ?? 'Document'}`}
+                    ? 'Study Planner'
+                    : activeDocument?.title ?? 'Study Studio'}
             </div>
           </div>
 

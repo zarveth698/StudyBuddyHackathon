@@ -35,7 +35,11 @@ export async function extractPdfPages(
   let pdfProxy: PDFDocumentProxy;
   try {
     // Pass a copy because PDF.js transfers the underlying buffer to its worker
-    const loadingTask = getDocument({ data: bytes.slice() });
+    const loadingTask = getDocument({
+      data: bytes.slice(),
+      disableFontFace: true,
+      useSystemFonts: false,
+    });
     pdfProxy = await loadingTask.promise;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -115,7 +119,7 @@ export async function extractPdfPages(
     }
   }
 
-  const concurrency = Math.min(4, pageCount);
+  const concurrency = Math.min(8, pageCount);
   let nextPage = 1;
   await Promise.all(
     Array.from({ length: concurrency }, async () => {

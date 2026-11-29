@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
 import { useEffect, useRef, useState } from 'react';
+import { sanitizeUserFacingError } from '../services/authValidation.ts';
 import { fetchPdfBytesWithCloudFallback } from '../services/firestoreSync.ts';
 import type { ExtractedPage, StudyDocument } from '../types.ts';
 
@@ -68,10 +69,10 @@ export function PdfPreviewPane({
         setPdfProxy(proxy);
       } catch (err) {
         if (cancelled) return;
-        const msg =
-          err instanceof Error
-            ? err.message
-            : 'Could not load original PDF from cloud storage.';
+        const msg = sanitizeUserFacingError(
+          err instanceof Error ? err.message : null,
+          'Could not load original PDF from cloud storage.'
+        );
         setPdfError(msg);
       } finally {
         if (!cancelled) setLoadingPdf(false);

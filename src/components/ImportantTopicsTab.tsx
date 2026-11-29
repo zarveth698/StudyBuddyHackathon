@@ -49,14 +49,9 @@ export function ImportantTopicsTab({ document, onJumpToPage }: ImportantTopicsTa
 
   return (
     <div className="space-y-5">
-      <div>
-        <h2 className="text-lg font-semibold font-display">
-          <span className="text-brand-gradient">Important Topics &amp; Exam Prep</span>
-        </h2>
-        <p className="text-xs text-[#AEB4BC] mt-0.5">
-          Key topics, definitions, formulas, and high-yield points organized for revision
-        </p>
-      </div>
+      <h2 className="text-lg font-semibold font-display">
+        <span className="text-brand-gradient">Important Topics</span>
+      </h2>
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1 p-1 bg-[#181818] rounded-lg border border-[#383838]">

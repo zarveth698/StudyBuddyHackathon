@@ -9,6 +9,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { sanitizeUserFacingError } from '../services/authValidation.ts';
 import {
   createStudyQuiz,
   recordQuizAnalyticsToUserProfile,
@@ -121,7 +122,12 @@ export function QuizTab({
       setSelectedQuizId(quizId);
     } catch (err) {
       setLastFailedAction('generate');
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to generate quiz.');
+      setErrorMsg(
+        sanitizeUserFacingError(
+          err instanceof Error ? err.message : null,
+          'Failed to generate quiz.'
+        )
+      );
     } finally {
       setGenerating(false);
     }
@@ -166,7 +172,12 @@ export function QuizTab({
       }
     } catch (err) {
       setLastFailedAction('grade');
-      setErrorMsg(err instanceof Error ? err.message : 'Quiz grading failed. Please retry.');
+      setErrorMsg(
+        sanitizeUserFacingError(
+          err instanceof Error ? err.message : null,
+          'Quiz grading failed. Please retry.'
+        )
+      );
     } finally {
       setGrading(false);
     }
@@ -197,14 +208,9 @@ export function QuizTab({
     <div className="space-y-6">
       <div className="bg-[#242424] border border-[#383838] rounded-xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold font-display">
-              <span className="text-brand-gradient">Adaptive Quiz Generator</span>
-            </h2>
-            <p className="text-xs text-[#AEB4BC] mt-0.5">
-              MCQs, True/False, and rubric-graded Short Answers grounded in this document
-            </p>
-          </div>
+          <h2 className="text-lg font-semibold font-display">
+            <span className="text-brand-gradient">Quiz</span>
+          </h2>
           {docQuizzes.length > 0 && (
             <select
               value={activeQuiz?.id || ''}
@@ -354,12 +360,9 @@ export function QuizTab({
       )}
 
       {!activeQuiz ? (
-        <div className="bg-[#242424] border border-[#383838] rounded-xl p-8 text-center space-y-2">
-          <HelpCircle className="w-7 h-7 text-[#FF9800] mx-auto" />
-          <div className="text-sm font-semibold text-[#F5F5F5]">Ready to test your understanding?</div>
-          <p className="text-xs text-[#AEB4BC] max-w-md mx-auto">
-            Configure your preferred difficulty and question types above, then click Generate New Quiz.
-          </p>
+        <div className="bg-[#242424] border border-[#383838] rounded-xl p-7 text-center space-y-1.5">
+          <HelpCircle className="w-6 h-6 text-[#FF9800] mx-auto" />
+          <div className="text-sm font-semibold text-[#F5F5F5]">No quiz started yet</div>
         </div>
       ) : activeQuiz.status === 'in_progress' ? (
         <div className="space-y-4">

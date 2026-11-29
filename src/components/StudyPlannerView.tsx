@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { sanitizeUserFacingError } from '../services/authValidation.ts';
 import {
   createStudyPlanRecord,
   updateStudyPlanSchedule,
@@ -268,7 +269,10 @@ export function StudyPlannerView({
       setShowPreferences(false);
     } catch (err) {
       setPlannerError(
-        err instanceof Error ? err.message : 'Unable to generate your study plan right now.'
+        sanitizeUserFacingError(
+          err instanceof Error ? err.message : null,
+          'Unable to generate your study plan right now.'
+        )
       );
       if (adaptationKey) {
         setDismissedAutoAdaptKey(adaptationKey);
@@ -338,7 +342,12 @@ export function StudyPlannerView({
       );
       await updateStudyPlanTasks(uid, activePlan.id, updated);
     } catch (err) {
-      setPlannerError(err instanceof Error ? err.message : 'Failed to update task status.');
+      setPlannerError(
+        sanitizeUserFacingError(
+          err instanceof Error ? err.message : null,
+          'Failed to update task status.'
+        )
+      );
     } finally {
       setSavingTask(false);
     }
@@ -358,7 +367,12 @@ export function StudyPlannerView({
         .sort((a, b) => a.date.localeCompare(b.date));
       await updateStudyPlanTasks(uid, activePlan.id, updated);
     } catch (err) {
-      setPlannerError(err instanceof Error ? err.message : 'Failed to reschedule task.');
+      setPlannerError(
+        sanitizeUserFacingError(
+          err instanceof Error ? err.message : null,
+          'Failed to reschedule task.'
+        )
+      );
     } finally {
       setSavingTask(false);
     }
@@ -372,7 +386,12 @@ export function StudyPlannerView({
       const updated = activePlan.tasks.filter((t) => t.id !== taskId);
       await updateStudyPlanTasks(uid, activePlan.id, updated);
     } catch (err) {
-      setPlannerError(err instanceof Error ? err.message : 'Failed to delete task.');
+      setPlannerError(
+        sanitizeUserFacingError(
+          err instanceof Error ? err.message : null,
+          'Failed to delete task.'
+        )
+      );
     } finally {
       setSavingTask(false);
     }
@@ -399,7 +418,12 @@ export function StudyPlannerView({
       setEditingTask(null);
       setIsCreatingTask(false);
     } catch (err) {
-      setPlannerError(err instanceof Error ? err.message : 'Failed to save task changes.');
+      setPlannerError(
+        sanitizeUserFacingError(
+          err instanceof Error ? err.message : null,
+          'Failed to save task changes.'
+        )
+      );
     } finally {
       setSavingTask(false);
     }
@@ -671,27 +695,21 @@ export function StudyPlannerView({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight font-display">
-            <span className="text-brand-gradient">Personalized AI Study Planner</span>
+            <span className="text-brand-gradient">Study Planner</span>
           </h1>
-          <div className="text-sm text-[#AEB4BC] mt-1 flex flex-wrap items-center gap-2">
-            {activePlan ? (
-              <span className="font-mono tabular-nums flex flex-wrap items-center gap-2">
-                <span>Target: {formatReadableDate(activePlan.examDate)}</span>
-                <span aria-hidden="true">·</span>
-                <span>{daysRemaining} days left</span>
-                <span aria-hidden="true">·</span>
-                <span>{formatMinutesLabel(activePlan.dailyStudyMinutes)}/day</span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  Today {todayStats.completedCount}/{todayStats.totalCount} done
-                </span>
+          {activePlan && (
+            <div className="text-xs text-[#AEB4BC] mt-1 font-mono tabular-nums flex flex-wrap items-center gap-2">
+              <span>Target: {formatReadableDate(activePlan.examDate)}</span>
+              <span aria-hidden="true">·</span>
+              <span>{daysRemaining} days left</span>
+              <span aria-hidden="true">·</span>
+              <span>{formatMinutesLabel(activePlan.dailyStudyMinutes)}/day</span>
+              <span aria-hidden="true">·</span>
+              <span>
+                Today {todayStats.completedCount}/{todayStats.totalCount}
               </span>
-            ) : (
-              <span className="font-body">
-                Build an adaptive daily &amp; weekly study schedule synced with your quizzes and goals
-              </span>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -771,14 +789,9 @@ export function StudyPlannerView({
       {showPreferences && (
         <section className="bg-[#242424] border border-[#383838] rounded-xl p-5 lg:p-6 space-y-5">
           <div className="flex items-center justify-between gap-4">
-            <div>
-              <h2 className="text-base font-semibold text-[#F5F5F5] font-display">
-                Study Preferences &amp; Goals
-              </h2>
-              <p className="text-xs text-[#AEB4BC] mt-0.5">
-                Works with your uploaded PDFs and quiz analytics, or directly from your manually entered subjects.
-              </p>
-            </div>
+            <h2 className="text-base font-semibold text-[#F5F5F5] font-display">
+              Study Preferences
+            </h2>
             {activePlan && (
               <button
                 type="button"
@@ -987,12 +1000,7 @@ export function StudyPlannerView({
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#383838]">
-            <div className="text-xs text-[#AEB4BC]">
-              {documents.length > 0
-                ? `Integrating ${documents.filter((d) => d.processingStatus === 'ready').length} PDF(s), ${weakTopics.length} weak topic(s), and ${completedQuizCount} quiz(zes).`
-                : 'No PDFs uploaded yet — Gemini will plan using your subjects, goals, and quiz history.'}
-            </div>
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-[#383838]">
             <button
               type="button"
               disabled={generating || adapting}
@@ -1321,21 +1329,18 @@ export function StudyPlannerView({
                   </div>
 
                   {selectedDateTasks.length === 0 ? (
-                    <div className="bg-[#242424] border border-[#383838] rounded-xl p-8 text-center space-y-3">
-                      <CheckCircle2 className="w-7 h-7 text-[#8AB4F8] mx-auto" />
+                    <div className="bg-[#242424] border border-[#383838] rounded-xl p-7 text-center space-y-3">
+                      <CheckCircle2 className="w-6 h-6 text-[#8AB4F8] mx-auto" />
                       <div className="text-sm font-medium text-[#F5F5F5]">
-                        No study tasks scheduled for {formatReadableDate(selectedDate)}
+                        No tasks for {formatReadableDate(selectedDate)}
                       </div>
-                      <p className="text-xs text-[#AEB4BC] max-w-sm mx-auto">
-                        This may be a rest day in your weekly preferences, or you can add a custom study task right here.
-                      </p>
                       <button
                         type="button"
                         onClick={() => openNewTaskModal(selectedDate)}
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#121212] bg-brand-gradient rounded-lg"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        Schedule Task for This Day
+                        Add Task
                       </button>
                     </div>
                   ) : (
@@ -1603,18 +1608,15 @@ export function StudyPlannerView({
           </div>
         </>
       ) : !showPreferences ? (
-        <div className="bg-[#242424] border border-[#383838] rounded-xl p-10 text-center space-y-3">
-          <CalendarIcon className="w-8 h-8 text-[#FF9800] mx-auto" />
-          <h2 className="text-base font-semibold text-[#F5F5F5]">No Active Study Plan Yet</h2>
-          <p className="text-xs text-[#AEB4BC] max-w-md mx-auto">
-            Set your exam date, daily study budget, and subjects to let Gemini generate an adaptive daily and weekly schedule.
-          </p>
+        <div className="bg-[#242424] border border-[#383838] rounded-xl p-8 text-center space-y-3">
+          <CalendarIcon className="w-7 h-7 text-[#FF9800] mx-auto" />
+          <h2 className="text-base font-semibold text-[#F5F5F5]">No study plan yet</h2>
           <button
             type="button"
             onClick={() => setShowPreferences(true)}
             className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#121212] bg-brand-gradient rounded-lg"
           >
-            Configure Study Plan
+            Create Study Plan
           </button>
         </div>
       ) : null}

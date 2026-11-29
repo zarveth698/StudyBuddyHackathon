@@ -111,7 +111,16 @@ export function parseJsonResponse<T = Record<string, unknown>>(rawText: string |
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/i, '')
     .trim();
-  return JSON.parse(cleaned || '{}') as T;
+  try {
+    return JSON.parse(cleaned || '{}') as T;
+  } catch {
+    const firstBrace = cleaned.indexOf('{');
+    const lastBrace = cleaned.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)) as T;
+    }
+    throw new Error('AI returned an unexpected format. Please try again.');
+  }
 }
 
 export async function withModelRetryAndFallback<T>(
@@ -173,7 +182,7 @@ export async function analyzeStudyDocument(pagesInput: ExtractedPageInput[], tit
   const ai = getAiClient();
   const pages = normalizePages(pagesInput);
   const totalPages = pages.length;
-  const chunks = chunkPagesForMapReduce(pages, 36000);
+  const chunks = chunkPagesForMapReduce(pages, 44000);
 
   if (chunks.length === 0) {
     throw new Error('No readable text pages were provided for document analysis.');
@@ -181,7 +190,7 @@ export async function analyzeStudyDocument(pagesInput: ExtractedPageInput[], tit
 
   // Analyze chunk(s) in parallel and merge chapters, key concepts, and important topics
   const partialAnalyses = await Promise.all(
-    chunks.slice(0, 5).map(async (chunkPages) => {
+    chunks.slice(0, 4).map(async (chunkPages) => {
       const startP = chunkPages[0].pageNumber;
       const endP = chunkPages[chunkPages.length - 1].pageNumber;
       const context = chunkPages
@@ -298,7 +307,7 @@ export async function generateDocumentSummaries(pagesInput: ExtractedPageInput[]
   const ai = getAiClient();
   const pages = normalizePages(pagesInput);
   const totalPages = pages.length;
-  const chunks = chunkPagesForMapReduce(pages, 36000);
+  const chunks = chunkPagesForMapReduce(pages, 44000);
 
   if (chunks.length === 0) {
     throw new Error('No pages available to summarize.');
@@ -306,7 +315,7 @@ export async function generateDocumentSummaries(pagesInput: ExtractedPageInput[]
 
   // Generate chunk summaries first for large documents, then synthesize
   const chunkResults = await Promise.all(
-    chunks.slice(0, 5).map(async (chunkPages) => {
+    chunks.slice(0, 4).map(async (chunkPages) => {
       const context = chunkPages
         .map((p) => `[Page ${p.pageNumber}]\n${p.text}`)
         .join('\n\n');

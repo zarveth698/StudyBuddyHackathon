@@ -15,18 +15,33 @@ import type {
   WeakTopicRecord,
   Weekday,
 } from '../types.ts';
+import { sanitizeUserFacingError } from './authValidation.ts';
 import { getAuthToken } from './firebase.ts';
 
-async function postAuthedJson<T>(url: string, body: unknown): Promise<T> {
+async function postAuthedJson<T>(url: string, body: unknown, timeoutMs = 55000): Promise<T> {
   const token = await getAuthToken();
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(body),
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('The request took too long. Please try again.');
+    }
+    throw new Error('Network error. Please check your connection and try again.');
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (!response.ok) {
     let message = `Request failed (${response.status})`;
@@ -36,7 +51,7 @@ async function postAuthedJson<T>(url: string, body: unknown): Promise<T> {
     } catch {
       // keep fallback message
     }
-    throw new Error(message);
+    throw new Error(sanitizeUserFacingError(message, 'Request failed. Please try again.'));
   }
 
   return (await response.json()) as T;
@@ -149,11 +164,11 @@ export async function streamPdfChat(params: {
     let message = `Chat request failed (${response.status})`;
     try {
       const errData = (await response.json()) as { error?: string };
-      if (errData?.error) message = errData.error;
+    if (errData?.error) message = errData.error;
     } catch {
       // ignore
     }
-    throw new Error(message);
+    throw new Error(sanitizeUserFacingError(message, 'Chat request failed. Please try again.'));
   }
 
   const reader = response.body.getReader();
@@ -166,15 +181,22 @@ export async function streamPdfChat(params: {
     if (!line.startsWith('data: ')) return;
     const payload = line.slice(6).trim();
     if (!payload) return;
-    const parsed = JSON.parse(payload) as {
+    let parsed: {
       type: 'chunk' | 'done' | 'error';
       text?: string;
       citations?: CitationRef[];
       grounded?: boolean;
       error?: string;
     };
+    try {
+      parsed = JSON.parse(payload);
+    } catch {
+      return;
+    }
     if (parsed.type === 'error') {
-      throw new Error(parsed.error || 'Chat streaming error');
+      throw new Error(
+        sanitizeUserFacingError(parsed.error, 'Unable to answer right now. Please try again.')
+      );
     }
     if (parsed.type === 'chunk' && parsed.text) {
       params.onChunk(parsed.text);
@@ -297,13 +319,42 @@ export async function streamTutorAgentChat(params: {
     } catch {
       // ignore parse fallback
     }
-    throw new Error(message);
+    throw new Error(sanitizeUserFacingError(message, 'Tutor request failed. Please try again.'));
   }
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
   let fullText = '';
+
+  const processTutorLine = (line: string) => {
+    if (!line.startsWith('data: ')) return;
+    const payload = line.slice(6).trim();
+    if (!payload) return;
+    let parsed: {
+      type: 'chunk' | 'done' | 'error';
+      text?: string;
+      fullText?: string;
+      error?: string;
+    };
+    try {
+      parsed = JSON.parse(payload);
+    } catch {
+      return;
+    }
+    if (parsed.type === 'error') {
+      throw new Error(
+        sanitizeUserFacingError(parsed.error, 'Tutor response failed. Please try again.')
+      );
+    }
+    if (parsed.type === 'chunk' && parsed.text) {
+      fullText += parsed.text;
+      params.onChunk(parsed.text);
+    }
+    if (parsed.type === 'done' && parsed.fullText) {
+      fullText = parsed.fullText;
+    }
+  };
 
   try {
     while (true) {
@@ -323,26 +374,12 @@ export async function streamTutorAgentChat(params: {
       buffer = lines.pop() ?? '';
 
       for (const line of lines) {
-        if (!line.startsWith('data: ')) continue;
-        const payload = line.slice(6).trim();
-        if (!payload) continue;
-        const parsed = JSON.parse(payload) as {
-          type: 'chunk' | 'done' | 'error';
-          text?: string;
-          fullText?: string;
-          error?: string;
-        };
-        if (parsed.type === 'error') {
-          throw new Error(parsed.error || 'Tutor streaming error');
-        }
-        if (parsed.type === 'chunk' && parsed.text) {
-          fullText += parsed.text;
-          params.onChunk(parsed.text);
-        }
-        if (parsed.type === 'done' && parsed.fullText) {
-          fullText = parsed.fullText;
-        }
+        processTutorLine(line);
       }
+    }
+
+    if (buffer.trim()) {
+      processTutorLine(buffer.trim());
     }
   } catch (streamErr) {
     if (params.signal?.aborted) {

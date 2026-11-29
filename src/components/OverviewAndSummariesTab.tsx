@@ -7,6 +7,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useState } from 'react';
+import { sanitizeUserFacingError } from '../services/authValidation.ts';
 import {
   saveDocumentAnalysis,
   saveDocumentSummaries,
@@ -57,7 +58,12 @@ export function OverviewAndSummariesTab({
       const analysis = await requestDocumentAnalysis(document.title, pages);
       await saveDocumentAnalysis(uid, document.id, analysis);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Document analysis failed.');
+      setErrorMsg(
+        sanitizeUserFacingError(
+          err instanceof Error ? err.message : null,
+          'Document analysis failed.'
+        )
+      );
     } finally {
       setAnalyzing(false);
     }
@@ -71,7 +77,12 @@ export function OverviewAndSummariesTab({
       const summaries = await requestDocumentSummaries(document.title, pages);
       await saveDocumentSummaries(uid, document.id, summaries);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Summary generation failed.');
+      setErrorMsg(
+        sanitizeUserFacingError(
+          err instanceof Error ? err.message : null,
+          'Summary generation failed.'
+        )
+      );
     } finally {
       setGeneratingSummaries(false);
     }
@@ -87,7 +98,12 @@ export function OverviewAndSummariesTab({
       const res = await requestConceptSimplification(document.title, pages, term);
       setSimplifiedResult({ concept: term, ...res });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not simplify concept.');
+      setErrorMsg(
+        sanitizeUserFacingError(
+          err instanceof Error ? err.message : null,
+          'Could not simplify concept.'
+        )
+      );
     } finally {
       setSimplifying(false);
     }
@@ -97,14 +113,9 @@ export function OverviewAndSummariesTab({
     return (
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold font-display">
-              <span className="text-brand-gradient">Document Structure &amp; Key Concepts</span>
-            </h2>
-            <p className="text-xs text-[#AEB4BC] mt-0.5">
-              Chapters, core definitions, and foundational ideas extracted from your PDF
-            </p>
-          </div>
+          <h2 className="text-lg font-semibold font-display">
+            <span className="text-brand-gradient">Chapters &amp; Key Concepts</span>
+          </h2>
           <button
             type="button"
             onClick={handleRunAnalysis}
@@ -135,17 +146,14 @@ export function OverviewAndSummariesTab({
         ) : document.chapters.length === 0 && document.keyConcepts.length === 0 ? (
           <div className="bg-[#242424] border border-[#383838] rounded-xl p-8 text-center space-y-3">
             <BookOpen className="w-7 h-7 text-[#FF9800] mx-auto" />
-            <div className="text-sm font-semibold text-[#F5F5F5]">Analysis not generated yet</div>
-            <p className="text-xs text-[#AEB4BC] max-w-md mx-auto">
-              Run AI Document Analysis to map out chapters, definitions, and high-yield exam topics.
-            </p>
+            <div className="text-sm font-semibold text-[#F5F5F5]">No analysis yet</div>
             <button
               type="button"
               onClick={handleRunAnalysis}
               disabled={pages.length === 0}
               className="px-4 py-2 text-xs font-semibold text-[#121212] bg-brand-gradient hover:brightness-105 rounded-lg transition-all duration-200"
             >
-              Analyze Now
+              Analyze PDF
             </button>
           </div>
         ) : (
@@ -227,14 +235,9 @@ export function OverviewAndSummariesTab({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold font-display">
-            <span className="text-brand-gradient">AI Study Summaries</span>
-          </h2>
-          <p className="text-xs text-[#AEB4BC] mt-0.5">
-            Short overviews, detailed study guides, and chapter-by-chapter breakdowns
-          </p>
-        </div>
+        <h2 className="text-lg font-semibold font-display">
+          <span className="text-brand-gradient">Summaries</span>
+        </h2>
 
         <button
           type="button"
@@ -268,10 +271,7 @@ export function OverviewAndSummariesTab({
       ) : !hasSummaries ? (
         <div className="bg-[#242424] border border-[#383838] rounded-xl p-8 text-center space-y-3">
           <BookOpen className="w-7 h-7 text-[#FF9800] mx-auto" />
-          <div className="text-sm font-semibold text-[#F5F5F5]">No summaries generated yet</div>
-          <p className="text-xs text-[#AEB4BC] max-w-md mx-auto">
-            Create concise executive summaries, in-depth study notes, and chapter-by-chapter takeaways.
-          </p>
+          <div className="text-sm font-semibold text-[#F5F5F5]">No summaries yet</div>
           <button
             type="button"
             onClick={handleGenerateSummaries}

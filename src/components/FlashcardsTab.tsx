@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { sanitizeUserFacingError } from '../services/authValidation.ts';
 import {
   saveGeneratedFlashcards,
   subscribeFlashcards,
@@ -47,7 +48,7 @@ export function FlashcardsTab({
         setCards(list);
         setOrderIds(list.map((c) => c.id));
       },
-      (err) => setErrorMsg(err.message)
+      (err) => setErrorMsg(sanitizeUserFacingError(err.message, 'Unable to load flashcards.'))
     );
     return () => unsub();
   }, [uid, document.id]);
@@ -76,7 +77,12 @@ export function FlashcardsTab({
       setCurrentIndex(0);
       setFlipped(false);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to generate flashcards.');
+      setErrorMsg(
+        sanitizeUserFacingError(
+          err instanceof Error ? err.message : null,
+          'Failed to generate flashcards.'
+        )
+      );
     } finally {
       setGenerating(false);
     }
@@ -102,7 +108,12 @@ export function FlashcardsTab({
         setCurrentIndex(safeIndex + 1);
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not update card progress.');
+      setErrorMsg(
+        sanitizeUserFacingError(
+          err instanceof Error ? err.message : null,
+          'Could not update card progress.'
+        )
+      );
     }
   }
 
@@ -145,17 +156,14 @@ export function FlashcardsTab({
       {cards.length === 0 ? (
         <div className="bg-[#242424] border border-[#383838] rounded-xl p-8 text-center space-y-3">
           <Layers className="w-7 h-7 text-[#FF9800] mx-auto" />
-          <div className="text-sm font-semibold text-[#F5F5F5]">No flashcards created yet</div>
-          <p className="text-xs text-[#AEB4BC] max-w-md mx-auto">
-            Create an active-recall flashcard deck from your uploaded PDF and track mastery over time.
-          </p>
+          <div className="text-sm font-semibold text-[#F5F5F5]">No flashcards yet</div>
           <button
             type="button"
             onClick={handleGenerate}
             disabled={generating || pages.length === 0}
             className="px-4 py-2 text-xs font-semibold text-[#121212] bg-brand-gradient hover:brightness-105 rounded-lg transition-all duration-200"
           >
-            Generate Flashcard Deck
+            Generate Flashcards
           </button>
         </div>
       ) : (

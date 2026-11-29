@@ -1,5 +1,5 @@
 import { Check, Copy } from 'lucide-react';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, memo, useState, type ReactNode } from 'react';
 
 interface MarkdownRendererProps {
   content: string;
@@ -289,7 +289,9 @@ function renderMarkdownBlocks(segment: string, keyPrefix: string): ReactNode[] {
   return blocks;
 }
 
-export function MarkdownRenderer({ content }: MarkdownRendererProps) {
+export const MarkdownRenderer = memo(function MarkdownRenderer({
+  content,
+}: MarkdownRendererProps) {
   // Split fenced code blocks first (```lang\n...\n```)
   const fenceRegex = /```([a-zA-Z0-9_+\-#.]*)\n?([\s\S]*?)```/g;
   const segments: Array<{ kind: 'text' | 'code'; content: string; language?: string }> = [];
@@ -325,4 +327,4 @@ export function MarkdownRenderer({ content }: MarkdownRendererProps) {
       )}
     </div>
   );
-}
+});

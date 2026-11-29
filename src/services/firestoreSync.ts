@@ -1356,11 +1356,22 @@ export async function saveAiMessage(params: {
       createdAt: serverTimestamp(),
     };
     if (Array.isArray(params.images) && params.images.length > 0) {
-      docData.images = params.images.slice(0, 5).map((img) => ({
-        name: String(img.name || 'image').slice(0, 120),
-        mimeType: String(img.mimeType || 'image/jpeg').slice(0, 50),
-        dataBase64: String(img.dataBase64 || '').slice(0, 500000),
-      }));
+      const safeImages: Array<{ name: string; mimeType: string; dataBase64: string }> = [];
+      let totalBase64Chars = 0;
+      for (const img of params.images.slice(0, 4)) {
+        const b64 = String(img.dataBase64 || '');
+        if (!b64 || b64.length > 500000) continue;
+        if (totalBase64Chars + b64.length > 750000) break;
+        totalBase64Chars += b64.length;
+        safeImages.push({
+          name: String(img.name || 'image').slice(0, 120),
+          mimeType: String(img.mimeType || 'image/jpeg').slice(0, 50),
+          dataBase64: b64,
+        });
+      }
+      if (safeImages.length > 0) {
+        docData.images = safeImages;
+      }
     }
     await setDoc(
       doc(db, 'users', params.uid, 'aiConversations', params.conversationId, 'messages', params.messageId),
