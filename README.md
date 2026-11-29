@@ -36,7 +36,7 @@ To ensure Email & Password authentication and demo login work on your Firebase p
 1. Open the [Firebase Console](https://console.firebase.google.com/project/liquid-fx-vsmzh/authentication/providers) for your project.
 2. Go to **Authentication → Sign-in method**.
 3. Click **Add new provider** (or edit **Email/Password**), enable **Email/Password**, and click **Save**.
-4. *(Optional)* Under **Authentication → Users**, you can pre-create `demo@studybuddy.app` with `StudyBuddyDemo!2026`—or simply click **Log In with Demo Account** in the app, which creates the single demo account automatically on first click if it does not yet exist.
+4. *(Optional)* Under **Authentication → Users**, you can pre-create `demo@studybuddy.app` with `demo123`—or simply click **Log In with Demo Account** in the app, which creates the single demo account automatically on first click if it does not yet exist.
 5. Make sure `firestore.rules` and `storage.rules` are deployed so each user's documents, quizzes, flashcards, study plans, and AI conversations remain strictly isolated by `uid`.
 
 ## 🛠️ Technology
