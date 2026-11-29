@@ -34,25 +34,24 @@ import {
   type TutorPromptImage,
 } from './tutorAgent.ts';
 
-export const PRIMARY_MODEL_ID = 'gemini-4-hydrogen';
+export const PRIMARY_MODEL_ID = 'gemini-3.1-flash-lite';
 export const FALLBACK_MODEL_ID = 'gemini-3.1-flash-lite';
-const DEFAULT_MODELS = [PRIMARY_MODEL_ID, FALLBACK_MODEL_ID] as const;
+const DEFAULT_MODELS = [PRIMARY_MODEL_ID] as const;
 
 export const FAST_MODEL_ID = 'gemini-3.1-flash-lite';
-export const FAST_MODELS = [FAST_MODEL_ID, PRIMARY_MODEL_ID] as const;
+export const FAST_MODELS = [FAST_MODEL_ID] as const;
 
 export const TUTOR_FAST_MODEL_ID = 'gemini-3.1-flash-lite';
-export const TUTOR_FALLBACK_MODEL_ID = 'gemini-4-hydrogen';
-export const TUTOR_MODELS = [TUTOR_FAST_MODEL_ID, TUTOR_FALLBACK_MODEL_ID] as const;
+export const TUTOR_MODELS = [TUTOR_FAST_MODEL_ID] as const;
 
 const FAST_RETRY_OPTIONS = {
   models: FAST_MODELS,
   maxRetriesPerModel: 1,
-  baseDelayMs: 400,
+  baseDelayMs: 200,
 } as const;
 
-export function getThinkingLevelForModel(model: string): ThinkingLevel {
-  return model === FAST_MODEL_ID ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW;
+export function getThinkingLevelForModel(_model: string): ThinkingLevel {
+  return ThinkingLevel.MINIMAL;
 }
 
 
@@ -511,7 +510,7 @@ export async function generateAdaptiveQuizQuestions(params: {
     plan.targetedWeakTopics.length > 0
       ? plan.targetedWeakTopics.join(' ')
       : params.title;
-  const retrieval = buildPageContext(params.pages, retrievalQuery, 28000);
+  const retrieval = buildPageContext(params.pages, retrievalQuery, 14000);
 
   const adaptiveInstruction =
     plan.targetedWeakTopics.length > 0
@@ -552,58 +551,50 @@ export async function generateAdaptiveQuizQuestions(params: {
     requiredFields.push('referenceAnswer', 'scoringRubric');
   }
 
-  const collected: QuizQuestionInput[] = [];
-  const maxGenerationPasses = 2;
+  const { systemInstruction, contents } = buildQuizGenerationPromptConfig({
+    title: params.title,
+    count: safeCount,
+    effectiveDifficulty: plan.effectiveDifficulty,
+    allowedTypes,
+    adaptiveInstruction,
+    contextText: retrieval.contextText,
+  });
 
-  for (let pass = 0; pass < maxGenerationPasses && collected.length < safeCount; pass++) {
-    const needed = safeCount - collected.length;
-    const { systemInstruction, contents } = buildQuizGenerationPromptConfig({
-      title: params.title,
-      count: needed,
-      effectiveDifficulty: plan.effectiveDifficulty,
-      allowedTypes,
-      adaptiveInstruction,
-      contextText: retrieval.contextText,
-      excludePrompts: collected.map((q) => q.prompt),
-    });
-
-    const generated = await withModelRetryAndFallback(async (model) => {
-      const response = await ai.models.generateContent({
-        model,
-        contents,
-        config: {
-          systemInstruction,
-          thinkingConfig: { thinkingLevel: getThinkingLevelForModel(model) },
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              questions: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: itemProperties,
-                  required: requiredFields,
-                },
+  const generated = await withModelRetryAndFallback(async (model) => {
+    const response = await ai.models.generateContent({
+      model,
+      contents,
+      config: {
+        systemInstruction,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            questions: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: itemProperties,
+                required: requiredFields,
               },
             },
-            required: ['questions'],
           },
+          required: ['questions'],
         },
-      });
-      return parseJsonResponse<any>(response.text);
-    }, FAST_RETRY_OPTIONS);
-
-    const rawList = Array.isArray(generated.questions) ? generated.questions : [];
-    const accepted = filterAndNormalizeGeneratedQuestions({
-      rawQuestions: rawList,
-      allowedTypes,
-      totalPages: retrieval.totalPages,
-      maxCount: needed,
-      startIndex: collected.length,
+      },
     });
-    collected.push(...accepted);
-  }
+    return parseJsonResponse<any>(response.text);
+  }, FAST_RETRY_OPTIONS);
+
+  const rawList = Array.isArray(generated.questions) ? generated.questions : [];
+  const collected = filterAndNormalizeGeneratedQuestions({
+    rawQuestions: rawList,
+    allowedTypes,
+    totalPages: retrieval.totalPages,
+    maxCount: safeCount,
+    startIndex: 0,
+  });
 
   if (collected.length === 0) {
     throw new Error(
@@ -978,17 +969,12 @@ export async function streamTutorAgentChat(
 
   await withModelRetryAndFallback(
     async (model) => {
-      // gemini-3.1-flash-lite uses ThinkingLevel.MINIMAL to eliminate thinking latency completely.
-      // gemini-4-hydrogen fallback uses ThinkingLevel.LOW.
-      const thinkingLevel =
-        model === TUTOR_FAST_MODEL_ID ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW;
-
       const stream = await ai.models.generateContentStream({
         model,
         contents,
         config: {
           systemInstruction,
-          thinkingConfig: { thinkingLevel },
+          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
         },
       });
 
@@ -1004,7 +990,7 @@ export async function streamTutorAgentChat(
     {
       models: TUTOR_MODELS,
       maxRetriesPerModel: 1,
-      baseDelayMs: 400,
+      baseDelayMs: 200,
       canRetry: () => fullText.length === 0 && !clientDisconnected,
     }
   );

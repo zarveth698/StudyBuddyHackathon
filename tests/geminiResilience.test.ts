@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { formatApiError } from '../server.ts';
 import {
-  FALLBACK_MODEL_ID,
   FAST_MODEL_ID,
   FAST_MODELS,
   getThinkingLevelForModel,
@@ -13,23 +12,29 @@ import {
   withModelRetryAndFallback,
 } from '../server/gemini.ts';
 
-test('withModelRetryAndFallback retries primary model on 503 and falls back to flash-lite', async () => {
+test('FAST_MODELS uses gemini-3.1-flash-lite with MINIMAL thinking', () => {
+  assert.equal(FAST_MODEL_ID, 'gemini-3.1-flash-lite');
+  assert.deepEqual([...FAST_MODELS], ['gemini-3.1-flash-lite']);
+  assert.equal(getThinkingLevelForModel('gemini-3.1-flash-lite'), ThinkingLevel.MINIMAL);
+});
+
+test('withModelRetryAndFallback retries model on 503 error', async () => {
   const attempts: string[] = [];
   const result = await withModelRetryAndFallback(
     async (model) => {
       attempts.push(model);
-      if (model === PRIMARY_MODEL_ID) {
+      if (attempts.length === 1) {
         throw new Error(
           '{"error":{"code":503,"message":"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.","status":"UNAVAILABLE"}}'
         );
       }
       return { ok: true, model };
     },
-    { maxRetriesPerModel: 1, baseDelayMs: 5 }
+    { maxRetriesPerModel: 2, baseDelayMs: 5 }
   );
 
-  assert.deepEqual(attempts, [PRIMARY_MODEL_ID, PRIMARY_MODEL_ID, FALLBACK_MODEL_ID]);
-  assert.equal(result.model, FALLBACK_MODEL_ID);
+  assert.deepEqual(attempts, [PRIMARY_MODEL_ID, PRIMARY_MODEL_ID]);
+  assert.equal(result.model, PRIMARY_MODEL_ID);
 });
 
 test('withModelRetryAndFallback does not retry non-transient client errors', async () => {
@@ -70,11 +75,4 @@ test('formatApiError converts raw 503 UNAVAILABLE payloads into clean HTTP 503 m
   assert.equal(formatted.status, 503);
   assert.match(formatted.message, /temporarily experiencing high demand/i);
   assert.doesNotMatch(formatted.message, /"status":"UNAVAILABLE"/);
-});
-
-test('FAST_MODELS prioritizes gemini-3.1-flash-lite with MINIMAL thinking and gemini-4-hydrogen fallback with LOW thinking', () => {
-  assert.equal(FAST_MODEL_ID, 'gemini-3.1-flash-lite');
-  assert.deepEqual([...FAST_MODELS], ['gemini-3.1-flash-lite', 'gemini-4-hydrogen']);
-  assert.equal(getThinkingLevelForModel('gemini-3.1-flash-lite'), ThinkingLevel.MINIMAL);
-  assert.equal(getThinkingLevelForModel('gemini-4-hydrogen'), ThinkingLevel.LOW);
 });

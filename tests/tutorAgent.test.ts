@@ -26,15 +26,13 @@ test('deriveConversationTitle normalizes whitespace and bounds title length', ()
 });
 
 import {
-  TUTOR_FALLBACK_MODEL_ID,
   TUTOR_FAST_MODEL_ID,
   TUTOR_MODELS,
 } from '../server/gemini.ts';
 
-test('Tutor agent uses fast gemini-3.1-flash-lite primary model with hydrogen fallback', () => {
+test('Tutor agent uses lightning-fast gemini-3.1-flash-lite model', () => {
   assert.equal(TUTOR_FAST_MODEL_ID, 'gemini-3.1-flash-lite');
-  assert.equal(TUTOR_FALLBACK_MODEL_ID, 'gemini-4-hydrogen');
-  assert.deepEqual(TUTOR_MODELS, ['gemini-3.1-flash-lite', 'gemini-4-hydrogen']);
+  assert.deepEqual(TUTOR_MODELS, ['gemini-3.1-flash-lite']);
 });
 
 test('buildTutorAgentPromptConfig adapts difficulty and preserves 8-turn optimized conversational memory', () => {
