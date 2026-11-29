@@ -130,6 +130,7 @@ export function StudyBuddyAiView({ uid, profile }: StudyBuddyAiViewProps) {
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const lastPersistPromiseRef = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     return () => {
@@ -160,7 +161,13 @@ export function StudyBuddyAiView({ uid, profile }: StudyBuddyAiViewProps) {
           const pendingOptimistic = prev.filter(
             (m) => !serverIds.has(m.id) && m.id.startsWith('aimsg_')
           );
-          return [...list, ...pendingOptimistic];
+          const merged = [...list, ...pendingOptimistic];
+          const seen = new Set<string>();
+          return merged.filter((m) => {
+            if (seen.has(m.id)) return false;
+            seen.add(m.id);
+            return true;
+          });
         });
       },
       (err) => setErrorMsg(err.message)
@@ -330,7 +337,9 @@ export function StudyBuddyAiView({ uid, profile }: StudyBuddyAiViewProps) {
     setMessages((prev) => [...prev, optimisticUserMessage]);
 
     // 2. Concurrently persist conversation & user message to Firestore in background (non-blocking)
+    const previousPersist = lastPersistPromiseRef.current;
     const userPersistPromise = (async () => {
+      await previousPersist;
       if (isBrandNew) {
         await createAiConversation({
           uid,
@@ -364,6 +373,7 @@ export function StudyBuddyAiView({ uid, profile }: StudyBuddyAiViewProps) {
     })().catch((err) => {
       console.warn('Background user message persistence:', err);
     });
+    lastPersistPromiseRef.current = userPersistPromise;
 
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
@@ -396,28 +406,39 @@ export function StudyBuddyAiView({ uid, profile }: StudyBuddyAiViewProps) {
           difficultyLevel,
           createdAt: new Date().toISOString(),
         };
-        setMessages((prev) => [...prev, optimisticAssistantMessage]);
 
-        // Await user message persistence before saving assistant message (satisfies parent exists check)
-        await userPersistPromise;
+        // Atomically swap streaming bubble into finalized message in a single render frame (no double render)
+        setStreamingText('');
+        setSending(false);
+        setMessages((prev) =>
+          prev.some((m) => m.id === assistantMsgId) ? prev : [...prev, optimisticAssistantMessage]
+        );
 
-        await saveAiMessage({
-          uid,
-          conversationId: targetConversationId,
-          messageId: assistantMsgId,
-          role: 'assistant',
-          content: finalResponse,
-          difficultyLevel,
+        // Persist assistant message and metadata in background without blocking UI or speed
+        const assistantPersistPromise = (async () => {
+          await userPersistPromise;
+          await Promise.all([
+            saveAiMessage({
+              uid,
+              conversationId: targetConversationId!,
+              messageId: assistantMsgId,
+              role: 'assistant',
+              content: finalResponse,
+              difficultyLevel,
+            }),
+            updateAiConversationMeta({
+              uid,
+              conversationId: targetConversationId!,
+              difficultyLevel,
+              subjectFocus,
+              messageCount: existingCount + 2,
+              lastMessagePreview: finalResponse.replace(/\s+/g, ' ').slice(0, 240),
+            }),
+          ]);
+        })().catch((err) => {
+          console.warn('Background assistant message persistence:', err);
         });
-
-        await updateAiConversationMeta({
-          uid,
-          conversationId: targetConversationId,
-          difficultyLevel,
-          subjectFocus,
-          messageCount: existingCount + 2,
-          lastMessagePreview: finalResponse.replace(/\s+/g, ' ').slice(0, 240),
-        });
+        lastPersistPromiseRef.current = assistantPersistPromise;
       } else if (!aborted) {
         throw new Error('Study Buddy AI returned an empty response. Please try again.');
       }
@@ -449,7 +470,7 @@ export function StudyBuddyAiView({ uid, profile }: StudyBuddyAiViewProps) {
     }
   }
 
-  const firstName = (profile?.displayName || 'Student').split(' ')[0];
+  const firstName = (profile?.fullName || profile?.displayName || 'Student').split(' ')[0];
 
   return (
     <div className="h-full flex bg-[#121212] text-[#F5F5F5] min-h-0">

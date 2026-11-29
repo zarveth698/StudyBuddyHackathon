@@ -89,6 +89,7 @@ export interface WeakTopicRecord {
 
 export interface UserProfile {
   uid: string;
+  fullName: string;
   displayName: string;
   email: string;
   photoURL: string;

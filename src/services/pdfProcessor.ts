@@ -60,10 +60,12 @@ export async function extractPdfPages(
     );
   }
 
-  const pages: ExtractedPage[] = [];
+  const pages: ExtractedPage[] = new Array(pageCount);
   let totalCharacters = 0;
+  let completedPages = 0;
+  let lastReportedAt = 0;
 
-  for (let pageNum = 1; pageNum <= pageCount; pageNum++) {
+  async function extractSinglePage(pageNum: number): Promise<void> {
     const page = await pdfProxy.getPage(pageNum);
     const textContent = await page.getTextContent();
     const lines: string[] = [];
@@ -96,14 +98,35 @@ export async function extractPdfPages(
     const pageText = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
     totalCharacters += pageText.length;
 
-    pages.push({
+    pages[pageNum - 1] = {
       pageNumber: pageNum,
       text: pageText,
       headings: headings.slice(0, 8),
-    });
+    };
 
-    onProgress?.(pageNum, pageCount);
+    completedPages += 1;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (
+      onProgress &&
+      (completedPages === pageCount || completedPages === 1 || now - lastReportedAt >= 60)
+    ) {
+      lastReportedAt = now;
+      onProgress(completedPages, pageCount);
+    }
   }
+
+  const concurrency = Math.min(4, pageCount);
+  let nextPage = 1;
+  await Promise.all(
+    Array.from({ length: concurrency }, async () => {
+      while (true) {
+        const current = nextPage;
+        nextPage += 1;
+        if (current > pageCount) break;
+        await extractSinglePage(current);
+      }
+    })
+  );
 
   const avgCharsPerPage = totalCharacters / pageCount;
   const isLikelyScanned = totalCharacters < 30 || avgCharsPerPage < 15;

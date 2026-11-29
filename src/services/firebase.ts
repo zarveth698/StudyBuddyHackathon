@@ -1,21 +1,37 @@
 import { initializeApp } from 'firebase/app';
 import {
+  browserLocalPersistence,
+  browserSessionPersistence,
+  createUserWithEmailAndPassword,
   getAuth,
-  GoogleAuthProvider,
-  signInWithPopup,
+  sendPasswordResetEmail,
+  setPersistence,
+  signInWithEmailAndPassword,
   signOut,
+  updateProfile,
   type User,
 } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { mapFirebaseAuthError } from './authValidation.ts';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const storage = getStorage(app);
-export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+let pendingProfileName: string | null = null;
+
+export function setPendingProfileName(name: string | null) {
+  pendingProfileName = name?.trim() ? name.trim().slice(0, 120) : null;
+}
+
+export function consumePendingProfileName(): string | null {
+  const value = pendingProfileName;
+  pendingProfileName = null;
+  return value;
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -81,9 +97,47 @@ async function testConnection() {
 
 void testConnection();
 
-export async function signInWithGoogle(): Promise<User> {
-  const result = await signInWithPopup(auth, googleProvider);
-  return result.user;
+export async function signUpWithEmail(params: {
+  fullName: string;
+  email: string;
+  password: string;
+}): Promise<User> {
+  const cleanName = params.fullName.trim().slice(0, 120);
+  const cleanEmail = params.email.trim().toLowerCase();
+  try {
+    await setPersistence(auth, browserLocalPersistence);
+    setPendingProfileName(cleanName);
+    const credential = await createUserWithEmailAndPassword(auth, cleanEmail, params.password);
+    await updateProfile(credential.user, { displayName: cleanName });
+    return credential.user;
+  } catch (error) {
+    setPendingProfileName(null);
+    throw new Error(mapFirebaseAuthError(error));
+  }
+}
+
+export async function signInWithEmail(params: {
+  email: string;
+  password: string;
+  rememberMe?: boolean;
+}): Promise<User> {
+  const cleanEmail = params.email.trim().toLowerCase();
+  const persistence = params.rememberMe === false ? browserSessionPersistence : browserLocalPersistence;
+  try {
+    await setPersistence(auth, persistence);
+    const credential = await signInWithEmailAndPassword(auth, cleanEmail, params.password);
+    return credential.user;
+  } catch (error) {
+    throw new Error(mapFirebaseAuthError(error));
+  }
+}
+
+export async function sendPasswordReset(email: string): Promise<void> {
+  try {
+    await sendPasswordResetEmail(auth, email.trim().toLowerCase());
+  } catch (error) {
+    throw new Error(mapFirebaseAuthError(error));
+  }
 }
 
 export async function signOutUser(): Promise<void> {
@@ -93,7 +147,7 @@ export async function signOutUser(): Promise<void> {
 export async function getAuthToken(): Promise<string> {
   const user = auth.currentUser;
   if (!user) {
-    throw new Error('You must be signed in with Google to continue.');
+    throw new Error('You must be signed in to continue.');
   }
   return user.getIdToken();
 }

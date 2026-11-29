@@ -27,7 +27,7 @@ export function formatApiError(error: unknown): { status: number; message: strin
   if (raw.includes('GEMINI_API_KEY') || raw.includes('API_KEY_INVALID') || raw.includes('403') || raw.includes('PERMISSION_DENIED')) {
     return {
       status: 503,
-      message: 'Gemini AI key is missing or invalid on the server. Check Settings > Secrets.',
+      message: 'AI service is temporarily unavailable. Please try again later.',
     };
   }
   if (raw.includes('429') || raw.includes('RESOURCE_EXHAUSTED')) {

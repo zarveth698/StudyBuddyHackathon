@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
+import { sanitizeUserFacingError } from '../services/authValidation.ts';
 
 interface State {
   hasError: boolean;
@@ -18,7 +19,10 @@ export class ErrorBoundary extends React.Component<
   static getDerivedStateFromError(error: Error): State {
     return {
       hasError: true,
-      message: error?.message || 'An unexpected application error occurred.',
+      message: sanitizeUserFacingError(
+        error?.message,
+        'An unexpected error occurred while displaying this page. Please reload and try again.'
+      ),
     };
   }
 

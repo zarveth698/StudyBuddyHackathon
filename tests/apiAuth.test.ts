@@ -6,10 +6,10 @@ import type { TokenVerifier } from '../server/auth.ts';
 
 const mockVerifier: TokenVerifier = async (token: string) => {
   if (token === 'valid_user_a') {
-    return { uid: 'user_a', email: 'a@example.com', email_verified: true };
+    return { uid: 'user_a', email: 'a@example.com', email_verified: false, signInProvider: 'password' };
   }
-  if (token === 'unverified_user') {
-    return { uid: 'user_u', email: 'u@example.com', email_verified: false };
+  if (token === 'anonymous_user') {
+    return { uid: 'user_anon', email: undefined, email_verified: false, signInProvider: 'anonymous' };
   }
   throw new Error('Invalid token');
 };
@@ -63,16 +63,16 @@ test('Backend API enforces Firebase ID token verification and ownership checks',
     });
     assert.equal(badToken.status, 401);
 
-    // 3. Unverified email -> 403
-    const unverified = await fetch(`${baseUrl}/api/study/analyze`, {
+    // 3. Anonymous session without email -> 403
+    const anonymous = await fetch(`${baseUrl}/api/study/analyze`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: 'Bearer unverified_user',
+        Authorization: 'Bearer anonymous_user',
       },
       body: JSON.stringify({ title: 'Test', pages: [{ pageNumber: 1, text: 'Hello' }] }),
     });
-    assert.equal(unverified.status, 403);
+    assert.equal(anonymous.status, 403);
 
     // 4. Cross-user ownership mismatch -> 403
     const crossUser = await fetch(`${baseUrl}/api/study/analyze`, {
@@ -151,16 +151,16 @@ test('Backend API enforces Firebase ID token verification and ownership checks',
     });
     assert.equal(crossPlanner.status, 403);
 
-    // 9. Study Buddy AI Tutor rejects unverified email, cross-user access, and empty messages
-    const unverifiedTutor = await fetch(`${baseUrl}/api/tutor/chat`, {
+    // 9. Study Buddy AI Tutor rejects anonymous sessions, cross-user access, and empty messages
+    const anonymousTutor = await fetch(`${baseUrl}/api/tutor/chat`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: 'Bearer unverified_user',
+        Authorization: 'Bearer anonymous_user',
       },
       body: JSON.stringify({ message: 'Explain quicksort' }),
     });
-    assert.equal(unverifiedTutor.status, 403);
+    assert.equal(anonymousTutor.status, 403);
 
     const crossTutor = await fetch(`${baseUrl}/api/tutor/chat`, {
       method: 'POST',

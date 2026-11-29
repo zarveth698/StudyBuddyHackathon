@@ -12,12 +12,15 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+    function isAuthenticatedAccount() {
+      return isSignedIn()
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && request.auth.token.email is string
+        && request.auth.token.email.size() > 0;
     }
 
     function isOwner(userId) {
-      return isVerifiedUser() && request.auth.uid == userId;
+      return isAuthenticatedAccount() && request.auth.uid == userId;
     }
 
     function isValidId(id) {
@@ -39,14 +42,15 @@ service cloud.firestore {
     // Validation Blueprint: UserProfile
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll([
-        'uid', 'displayName', 'email', 'photoURL', 'weakTopics',
+        'uid', 'fullName', 'displayName', 'email', 'photoURL', 'weakTopics',
         'totalQuizzesCompleted', 'averageScore', 'createdAt', 'updatedAt'
       ])
       && data.keys().hasOnly([
-        'uid', 'displayName', 'email', 'photoURL', 'weakTopics',
+        'uid', 'fullName', 'displayName', 'email', 'photoURL', 'weakTopics',
         'totalQuizzesCompleted', 'averageScore', 'createdAt', 'updatedAt'
       ])
       && data.uid is string && data.uid == userId && isValidId(data.uid)
+      && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
       && data.displayName is string && data.displayName.size() <= 120
       && data.email is string && data.email.size() <= 254
       && data.photoURL is string && data.photoURL.size() <= 512
@@ -295,12 +299,23 @@ service cloud.firestore {
       allow update: if isOwner(userId)
         && isValidId(userId)
         && isValidUserProfile(incoming(), userId)
-        && incoming().uid == existing().uid
-        && incoming().createdAt == existing().createdAt
+        && (!('uid' in existing()) || incoming().uid == existing().uid)
+        && (
+          ('createdAt' in existing() && incoming().createdAt == existing().createdAt)
+          || (!('createdAt' in existing()) && incoming().createdAt == request.time)
+        )
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'displayName', 'photoURL', 'weakTopics', 'totalQuizzesCompleted', 'averageScore', 'updatedAt'
-        ]);
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'displayName', 'photoURL', 'weakTopics', 'totalQuizzesCompleted', 'averageScore', 'updatedAt'
+          ])
+          || (
+            (!('uid' in existing()) || !('createdAt' in existing()) || !('email' in existing()))
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'uid', 'fullName', 'displayName', 'email', 'photoURL', 'weakTopics', 'totalQuizzesCompleted', 'averageScore', 'createdAt', 'updatedAt'
+            ])
+          )
+        );
       allow delete: if isValidId(userId) && isOwner(userId);
 
       // User Study Plans collection (owner-scoped, adaptive schedule & task completion)
@@ -426,7 +441,7 @@ service cloud.firestore {
             ]))
             || (incoming().diff(existing()).affectedKeys().hasOnly([
               'processingStatus', 'errorMessage', 'chapters', 'keyConcepts',
-              'importantTopics', 'updatedAt'
+              'importantTopics', 'chunkCount', 'storagePath', 'updatedAt'
             ]))
             || (incoming().diff(existing()).affectedKeys().hasOnly([
               'shortSummary', 'detailedSummary', 'chapterSummaries', 'updatedAt'

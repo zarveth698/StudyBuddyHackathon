@@ -1,14 +1,11 @@
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { Loader2, Menu, Plus } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { AuthLanding } from './components/AuthLanding.tsx';
 import { DashboardView } from './components/DashboardView.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
-import { StudyBuddyAiView } from './components/StudyBuddyAiView.tsx';
-import { StudyPlannerView } from './components/StudyPlannerView.tsx';
-import { StudyWorkspace } from './components/StudyWorkspace.tsx';
-import { UploadPdfModal } from './components/UploadPdfModal.tsx';
+import { sanitizeUserFacingError } from './services/authValidation.ts';
 import { auth, signOutUser } from './services/firebase.ts';
 import {
   deleteStudyDocumentFull,
@@ -25,6 +22,28 @@ import type {
   StudyStudioTab,
   UserProfile,
 } from './types.ts';
+
+const StudyBuddyAiView = lazy(() =>
+  import('./components/StudyBuddyAiView.tsx').then((m) => ({ default: m.StudyBuddyAiView }))
+);
+const StudyPlannerView = lazy(() =>
+  import('./components/StudyPlannerView.tsx').then((m) => ({ default: m.StudyPlannerView }))
+);
+const StudyWorkspace = lazy(() =>
+  import('./components/StudyWorkspace.tsx').then((m) => ({ default: m.StudyWorkspace }))
+);
+const UploadPdfModal = lazy(() =>
+  import('./components/UploadPdfModal.tsx').then((m) => ({ default: m.UploadPdfModal }))
+);
+
+function ViewLoadingFallback() {
+  return (
+    <div className="h-full min-h-[260px] flex items-center justify-center gap-2.5 text-[#AEB4BC]">
+      <Loader2 className="w-5 h-5 animate-spin text-[#FF9800]" />
+      <span className="text-xs font-medium">Loading workspace...</span>
+    </div>
+  );
+}
 
 function StudyBuddyApp() {
   const [user, setUser] = useState<User | null>(null);
@@ -49,12 +68,16 @@ function StudyBuddyApp() {
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
+      setAuthError(null);
       if (nextUser) {
         try {
           await ensureUserProfile(nextUser);
         } catch (err) {
           setAuthError(
-            err instanceof Error ? err.message : 'Failed to initialize user profile.'
+            sanitizeUserFacingError(
+              err instanceof Error ? err.message : null,
+              'Unable to initialize your account right now. Please try signing in again.'
+            )
           );
         }
       } else {
@@ -72,25 +95,33 @@ function StudyBuddyApp() {
   useEffect(() => {
     if (!user) return;
     setSyncError(null);
+    const handleSyncFailure = (err: Error) => {
+      setSyncError(
+        sanitizeUserFacingError(
+          err?.message,
+          'Unable to sync your study workspace right now. Please refresh to reconnect.'
+        )
+      );
+    };
     const unsubProfile = subscribeUserProfile(
       user.uid,
       (p) => setProfile(p),
-      (err) => setSyncError(err.message)
+      handleSyncFailure
     );
     const unsubDocs = subscribeDocuments(
       user.uid,
       (docs) => setDocuments(docs),
-      (err) => setSyncError(err.message)
+      handleSyncFailure
     );
     const unsubQuizzes = subscribeQuizzes(
       user.uid,
       (q) => setQuizzes(q),
-      (err) => setSyncError(err.message)
+      handleSyncFailure
     );
     const unsubPlans = subscribeStudyPlans(
       user.uid,
       (plans) => setStudyPlans(plans),
-      (err) => setSyncError(err.message)
+      handleSyncFailure
     );
 
     return () => {
@@ -196,47 +227,53 @@ function StudyBuddyApp() {
         )}
 
         <main className="flex-1 min-h-0 overflow-y-auto">
-          {activeView === 'document' && activeDocument ? (
-            <StudyWorkspace
-              uid={user.uid}
-              profile={profile}
-              document={activeDocument}
-              allQuizzes={quizzes}
-              activeTab={activeTab}
-              onTabChange={setActiveTab}
-            />
-          ) : activeView === 'ai-tutor' ? (
-            <StudyBuddyAiView uid={user.uid} profile={profile} />
-          ) : activeView === 'planner' ? (
-            <StudyPlannerView
-              uid={user.uid}
-              profile={profile}
-              documents={documents}
-              quizzes={quizzes}
-              activePlan={activePlan}
-              onOpenDocument={handleOpenDocument}
-            />
-          ) : (
-            <DashboardView
-              profile={profile}
-              documents={documents}
-              quizzes={quizzes}
-              activePlan={activePlan}
-              onOpenUpload={() => setUploadOpen(true)}
-              onOpenAiTutor={() => setActiveView('ai-tutor')}
-              onOpenPlanner={() => setActiveView('planner')}
-              onOpenDocument={handleOpenDocument}
-            />
-          )}
+          <Suspense fallback={<ViewLoadingFallback />}>
+            {activeView === 'document' && activeDocument ? (
+              <StudyWorkspace
+                uid={user.uid}
+                profile={profile}
+                document={activeDocument}
+                allQuizzes={quizzes}
+                activeTab={activeTab}
+                onTabChange={setActiveTab}
+              />
+            ) : activeView === 'ai-tutor' ? (
+              <StudyBuddyAiView uid={user.uid} profile={profile} />
+            ) : activeView === 'planner' ? (
+              <StudyPlannerView
+                uid={user.uid}
+                profile={profile}
+                documents={documents}
+                quizzes={quizzes}
+                activePlan={activePlan}
+                onOpenDocument={handleOpenDocument}
+              />
+            ) : (
+              <DashboardView
+                profile={profile}
+                documents={documents}
+                quizzes={quizzes}
+                activePlan={activePlan}
+                onOpenUpload={() => setUploadOpen(true)}
+                onOpenAiTutor={() => setActiveView('ai-tutor')}
+                onOpenPlanner={() => setActiveView('planner')}
+                onOpenDocument={handleOpenDocument}
+              />
+            )}
+          </Suspense>
         </main>
       </div>
 
-      <UploadPdfModal
-        open={uploadOpen}
-        uid={user.uid}
-        onClose={() => setUploadOpen(false)}
-        onUploaded={(docId) => handleOpenDocument(docId, 'overview')}
-      />
+      {uploadOpen && (
+        <Suspense fallback={null}>
+          <UploadPdfModal
+            open={uploadOpen}
+            uid={user.uid}
+            onClose={() => setUploadOpen(false)}
+            onUploaded={(docId) => handleOpenDocument(docId, 'overview')}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

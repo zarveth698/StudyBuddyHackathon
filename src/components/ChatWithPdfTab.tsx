@@ -11,6 +11,10 @@ interface ChatWithPdfTabProps {
   onJumpToPage: (page: number) => void;
 }
 
+function makeMessageId(suffix: 'u' | 'a'): string {
+  return `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${suffix}`;
+}
+
 export function ChatWithPdfTab({
   uid,
   document,
@@ -23,12 +27,40 @@ export function ChatWithPdfTab({
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const lastPersistPromiseRef = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    setMessages([]);
+    setStreamingText('');
+    setSending(false);
+    setErrorMsg(null);
+    abortControllerRef.current?.abort();
+
     const unsub = subscribeChatMessages(
       uid,
       document.id,
-      (list) => setMessages(list),
+      (list) => {
+        setMessages((prev) => {
+          const serverIds = new Set(list.map((m) => m.id));
+          const pendingOptimistic = prev.filter(
+            (m) => !serverIds.has(m.id) && m.id.startsWith('msg_')
+          );
+          const merged = [...list, ...pendingOptimistic];
+          const seen = new Set<string>();
+          return merged.filter((m) => {
+            if (seen.has(m.id)) return false;
+            seen.add(m.id);
+            return true;
+          });
+        });
+      },
       (err) => setErrorMsg(err.message)
     );
     return () => unsub();
@@ -36,7 +68,7 @@ export function ChatWithPdfTab({
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length, streamingText]);
+  }, [messages.length, streamingText, sending]);
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
@@ -48,8 +80,29 @@ export function ChatWithPdfTab({
     setSending(true);
     setStreamingText('');
 
-    const userMsgId = `msg_${Date.now()}_u`;
-    try {
+    const userMsgId = makeMessageId('u');
+    const history = messages.slice(-6).map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
+
+    // 1. Show user message immediately (0ms perceived latency)
+    const optimisticUserMessage: ChatMessageItem = {
+      id: userMsgId,
+      userId: uid,
+      documentId: document.id,
+      role: 'user',
+      content: trimmed,
+      citations: [],
+      grounded: true,
+      createdAt: new Date().toISOString(),
+    };
+    setMessages((prev) => [...prev, optimisticUserMessage]);
+
+    // 2. Persist user message in background without blocking the AI request
+    const previousPersist = lastPersistPromiseRef.current;
+    const userPersistPromise = (async () => {
+      await previousPersist;
       await saveChatMessage({
         uid,
         docId: document.id,
@@ -59,36 +112,69 @@ export function ChatWithPdfTab({
         citations: [],
         grounded: true,
       });
+    })().catch((err) => {
+      console.warn('Background PDF chat user persistence:', err);
+    });
+    lastPersistPromiseRef.current = userPersistPromise;
 
+    const abortController = new AbortController();
+    abortControllerRef.current = abortController;
+
+    try {
       let accumulated = '';
-      const history = messages.slice(-6).map((m) => ({
-        role: m.role,
-        content: m.content,
-      }));
-
-      const { citations, grounded } = await streamPdfChat({
+      const { citations, grounded, aborted } = await streamPdfChat({
         title: document.title,
         pages,
         question: trimmed,
         history,
+        signal: abortController.signal,
         onChunk: (chunk) => {
           accumulated += chunk;
           setStreamingText(accumulated);
         },
       });
 
-      const assistantMsgId = `msg_${Date.now()}_a`;
-      await saveChatMessage({
-        uid,
-        docId: document.id,
-        messageId: assistantMsgId,
+      if (aborted) return;
+
+      const assistantMsgId = makeMessageId('a');
+      const finalText = accumulated || 'This information was not found in the uploaded document.';
+      const optimisticAssistantMessage: ChatMessageItem = {
+        id: assistantMsgId,
+        userId: uid,
+        documentId: document.id,
         role: 'assistant',
-        content: accumulated || 'This information was not found in the uploaded document.',
+        content: finalText,
         citations,
         grounded,
-      });
+        createdAt: new Date().toISOString(),
+      };
+
+      // Atomically swap streaming text into finalized message (no double buffer/flicker)
       setStreamingText('');
+      setSending(false);
+      setMessages((prev) =>
+        prev.some((m) => m.id === assistantMsgId) ? prev : [...prev, optimisticAssistantMessage]
+      );
+
+      // Persist assistant message in background
+      const assistantPersistPromise = (async () => {
+        await userPersistPromise;
+        await saveChatMessage({
+          uid,
+          docId: document.id,
+          messageId: assistantMsgId,
+          role: 'assistant',
+          content: finalText,
+          citations,
+          grounded,
+        });
+      })().catch((err) => {
+        console.warn('Background PDF chat assistant persistence:', err);
+      });
+      lastPersistPromiseRef.current = assistantPersistPromise;
     } catch (err) {
+      if (abortController.signal.aborted) return;
+      setStreamingText('');
       setErrorMsg(err instanceof Error ? err.message : 'Could not complete PDF chat request.');
     } finally {
       setSending(false);
@@ -134,7 +220,7 @@ export function ChatWithPdfTab({
       </div>
 
       <div className="flex-1 overflow-y-auto py-4 space-y-4">
-        {messages.length === 0 && !streamingText ? (
+        {messages.length === 0 && !streamingText && !sending ? (
           <div className="bg-[#242424] border border-[#383838] rounded-xl p-8 text-center space-y-3 my-4">
             <MessageSquare className="w-7 h-7 text-[#FF9800] mx-auto" />
             <div className="text-sm font-semibold font-secondary text-[#F5F5F5]">
@@ -202,6 +288,15 @@ export function ChatWithPdfTab({
               </div>
             </div>
           ))
+        )}
+
+        {sending && !streamingText && (
+          <div className="flex justify-start">
+            <div className="inline-flex items-center gap-2 rounded-xl px-4 py-3 text-xs font-secondary text-[#AEB4BC] bg-[#242424] border border-[#383838]">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FF9800]" />
+              <span>Searching document pages...</span>
+            </div>
+          </div>
         )}
 
         {streamingText && (

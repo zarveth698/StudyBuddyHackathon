@@ -150,21 +150,26 @@ export function buildQuizGenerationPromptConfig(params: {
   excludePrompts?: string[];
 }) {
   const uniqueTypes = [...new Set(params.allowedTypes)];
+  const includesShortAnswer = uniqueTypes.includes('short_answer');
   const typeRules: string[] = [];
 
   if (uniqueTypes.includes('mcq')) {
     typeRules.push(
-      'For "mcq": set type="mcq", supply exactly 4 distinct answer choices in "options", set "correctAnswer" to match one option verbatim, set "referenceAnswer" to that same correct answer, and set "scoringRubric" to [].'
+      includesShortAnswer
+        ? 'For "mcq": set type="mcq", supply 4 distinct choices in "options", set "correctAnswer" to match one option verbatim, set "referenceAnswer" to that same answer, and set "scoringRubric" to [].'
+        : 'For "mcq": set type="mcq", supply 4 distinct choices in "options", and set "correctAnswer" to match one option verbatim.'
     );
   }
   if (uniqueTypes.includes('true_false')) {
     typeRules.push(
-      'For "true_false": set type="true_false", set "options" to ["True", "False"], set "correctAnswer" to either "True" or "False", set "referenceAnswer" to that same value, and set "scoringRubric" to [].'
+      includesShortAnswer
+        ? 'For "true_false": set type="true_false", set "options" to ["True", "False"], set "correctAnswer" to "True" or "False", set "referenceAnswer" to that same value, and set "scoringRubric" to [].'
+        : 'For "true_false": set type="true_false", set "options" to ["True", "False"], and set "correctAnswer" to "True" or "False".'
     );
   }
-  if (uniqueTypes.includes('short_answer')) {
+  if (includesShortAnswer) {
     typeRules.push(
-      'For "short_answer": set type="short_answer", set "options" to [], set "correctAnswer" to "", provide a concise authoritative "referenceAnswer", and provide a "scoringRubric" array of 2-3 criteria with numeric weights summing to 1.0.'
+      'For "short_answer": set type="short_answer", set "options" to [], set "correctAnswer" to "", provide a concise "referenceAnswer", and provide a "scoringRubric" array of 2-3 criteria with numeric weights summing to 1.0.'
     );
   }
 
@@ -181,7 +186,7 @@ export function buildQuizGenerationPromptConfig(params: {
       : '';
 
   const systemInstruction = [
-    'You are an exam-prep quiz author. Every question MUST be grounded strictly in the provided pages with an accurate pageRef integer.',
+    'You are a fast, precise exam-prep quiz author. Ground every question in the provided pages with an accurate pageRef integer and keep explanations to 1 concise sentence.',
     strictScopeRule,
     ...typeRules,
   ].join(' ');

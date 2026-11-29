@@ -119,21 +119,31 @@ export async function streamPdfChat(params: {
   question: string;
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
   onChunk: (chunk: string) => void;
-}): Promise<{ citations: CitationRef[]; grounded: boolean }> {
+  signal?: AbortSignal;
+}): Promise<{ citations: CitationRef[]; grounded: boolean; aborted?: boolean }> {
   const token = await getAuthToken();
-  const response = await fetch('/api/study/chat', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({
-      title: params.title,
-      pages: params.pages,
-      question: params.question,
-      history: params.history,
-    }),
-  });
+  let response: Response;
+  try {
+    response = await fetch('/api/study/chat', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        title: params.title,
+        pages: params.pages,
+        question: params.question,
+        history: params.history,
+      }),
+      signal: params.signal,
+    });
+  } catch (fetchErr) {
+    if (params.signal?.aborted) {
+      return { citations: [], grounded: false, aborted: true };
+    }
+    throw fetchErr;
+  }
 
   if (!response.ok || !response.body) {
     let message = `Chat request failed (${response.status})`;
@@ -152,38 +162,62 @@ export async function streamPdfChat(params: {
   let citations: CitationRef[] = [];
   let grounded = false;
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split('\n');
-    buffer = lines.pop() ?? '';
+  const processLine = (line: string) => {
+    if (!line.startsWith('data: ')) return;
+    const payload = line.slice(6).trim();
+    if (!payload) return;
+    const parsed = JSON.parse(payload) as {
+      type: 'chunk' | 'done' | 'error';
+      text?: string;
+      citations?: CitationRef[];
+      grounded?: boolean;
+      error?: string;
+    };
+    if (parsed.type === 'error') {
+      throw new Error(parsed.error || 'Chat streaming error');
+    }
+    if (parsed.type === 'chunk' && parsed.text) {
+      params.onChunk(parsed.text);
+    }
+    if (parsed.type === 'done') {
+      citations = parsed.citations ?? [];
+      grounded = Boolean(parsed.grounded);
+    }
+  };
 
-    for (const line of lines) {
-      if (!line.startsWith('data: ')) continue;
-      const payload = line.slice(6).trim();
-      if (!payload) continue;
-      const parsed = JSON.parse(payload) as {
-        type: 'chunk' | 'done' | 'error';
-        text?: string;
-        citations?: CitationRef[];
-        grounded?: boolean;
-        error?: string;
-      };
-      if (parsed.type === 'error') {
-        throw new Error(parsed.error || 'Chat streaming error');
+  try {
+    while (true) {
+      if (params.signal?.aborted) {
+        try {
+          await reader.cancel();
+        } catch {
+          // ignore
+        }
+        return { citations, grounded, aborted: true };
       }
-      if (parsed.type === 'chunk' && parsed.text) {
-        params.onChunk(parsed.text);
-      }
-      if (parsed.type === 'done') {
-        citations = parsed.citations ?? [];
-        grounded = Boolean(parsed.grounded);
+
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+
+      for (const line of lines) {
+        processLine(line);
       }
     }
+
+    if (buffer.trim()) {
+      processLine(buffer.trim());
+    }
+  } catch (streamErr) {
+    if (params.signal?.aborted) {
+      return { citations, grounded, aborted: true };
+    }
+    throw streamErr;
   }
 
-  return { citations, grounded };
+  return { citations, grounded, aborted: false };
 }
 
 export async function requestPersonalizedStudyPlan(params: {

@@ -7,22 +7,32 @@ import {
   updateDocumentStatus,
   uploadPdfToFirebaseStorage,
 } from '../services/firestoreSync.ts';
+import { setCachedDocumentPages } from '../services/pdfCache.ts';
 import {
   extractPdfPages,
   validatePdfFileMetadata,
 } from '../services/pdfProcessor.ts';
 import { requestDocumentAnalysis } from '../services/studyApi.ts';
-import type { ExtractedPage } from '../types.ts';
+import type {
+  DocumentChapter,
+  ExtractedPage,
+  ImportantTopicItem,
+  KeyConcept,
+} from '../types.ts';
 
 type UploadStage =
   | 'idle'
   | 'validating'
   | 'extracting'
-  | 'uploading'
-  | 'indexing'
-  | 'analyzing'
+  | 'syncing'
   | 'complete'
   | 'error';
+
+interface AnalysisPayload {
+  chapters: DocumentChapter[];
+  keyConcepts: KeyConcept[];
+  importantTopics: ImportantTopicItem[];
+}
 
 interface UploadPdfModalProps {
   open: boolean;
@@ -53,6 +63,8 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
     storagePath?: string;
     docRecordCreated?: boolean;
     chunksSaved?: boolean;
+    chunkCount?: number;
+    analysisResult?: AnalysisPayload;
     failedStep: 'upload' | 'index' | 'analyze';
   } | null>(null);
 
@@ -126,6 +138,9 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
     const docId = `doc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const cleanTitle = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim() || 'Study Material';
 
+    // Warm pages cache immediately so StudyWorkspace opens instantaneously
+    void setCachedDocumentPages(uid, docId, pages);
+
     await runCloudPipeline({
       docId,
       title: cleanTitle.slice(0, 200),
@@ -136,7 +151,6 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
       pages,
       docRecordCreated: false,
       chunksSaved: false,
-      startAt: 'upload',
     });
   }
 
@@ -151,13 +165,21 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
     storagePath?: string;
     docRecordCreated?: boolean;
     chunksSaved?: boolean;
-    startAt: 'upload' | 'index' | 'analyze';
+    chunkCount?: number;
+    analysisResult?: AnalysisPayload;
   }) {
+    const isFreshDoc = !ctx.docRecordCreated;
     let storagePath = ctx.storagePath || '';
     let docRecordCreated = Boolean(ctx.docRecordCreated);
     let chunksSaved = Boolean(ctx.chunksSaved);
+    let chunkCount = ctx.chunkCount ?? 0;
+    let analysisResult = ctx.analysisResult;
 
     try {
+      setStage('syncing');
+      setStatusNote('Syncing PDF, indexing pages & analyzing chapters in parallel...');
+      setUploadPercent(storagePath ? 100 : 0);
+
       if (!docRecordCreated) {
         await createStudyDocumentRecord({
           uid,
@@ -167,61 +189,69 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
           fileSizeBytes: ctx.fileSizeBytes,
           pageCount: ctx.pageCount,
           storagePath: '',
-          processingStatus: 'uploading',
+          processingStatus: 'analyzing',
         });
         docRecordCreated = true;
       }
 
-      if (ctx.startAt === 'upload') {
-        setStage('uploading');
-        setStatusNote('Syncing PDF to your private cloud library...');
-        setUploadPercent(0);
-        storagePath = await uploadPdfToFirebaseStorage(uid, ctx.docId, ctx.bytes, (pct) => {
-          setUploadPercent(pct);
-        });
-        await updateDocumentStatus(uid, ctx.docId, {
-          processingStatus: 'indexing',
-          storagePath,
-        });
+      const [uploadSettled, indexSettled, analyzeSettled] = await Promise.allSettled([
+        storagePath
+          ? Promise.resolve(storagePath)
+          : uploadPdfToFirebaseStorage(
+              uid,
+              ctx.docId,
+              ctx.bytes,
+              (pct) => setUploadPercent(pct),
+              { skipCleanup: isFreshDoc }
+            ),
+        chunksSaved
+          ? Promise.resolve(chunkCount)
+          : saveExtractedPageChunks(uid, ctx.docId, ctx.pages, { skipCleanup: isFreshDoc }),
+        analysisResult
+          ? Promise.resolve(analysisResult)
+          : requestDocumentAnalysis(ctx.title, ctx.pages),
+      ]);
+
+      if (uploadSettled.status === 'fulfilled') {
+        storagePath = uploadSettled.value;
+      }
+      if (indexSettled.status === 'fulfilled') {
+        chunkCount = indexSettled.value;
+        chunksSaved = true;
+      }
+      if (analyzeSettled.status === 'fulfilled') {
+        analysisResult = analyzeSettled.value;
       }
 
-      if (ctx.startAt === 'upload' || ctx.startAt === 'index') {
-        setStage('indexing');
-        setStatusNote('Saving extracted page index to Firestore...');
-        if (!chunksSaved) {
-          const chunkCount = await saveExtractedPageChunks(uid, ctx.docId, ctx.pages);
-          await updateDocumentStatus(uid, ctx.docId, {
-            processingStatus: 'analyzing',
-            chunkCount,
-            storagePath,
-          });
-          chunksSaved = true;
-        }
+      if (uploadSettled.status === 'rejected') {
+        throw { step: 'upload' as const, err: uploadSettled.reason };
+      }
+      if (indexSettled.status === 'rejected') {
+        throw { step: 'index' as const, err: indexSettled.reason };
+      }
+      if (analyzeSettled.status === 'rejected' || !analysisResult) {
+        throw {
+          step: 'analyze' as const,
+          err: analyzeSettled.status === 'rejected' ? analyzeSettled.reason : new Error('Document analysis failed.'),
+        };
       }
 
-      setStage('analyzing');
-      setStatusNote('Analyzing chapters, key concepts, and exam topics with Gemini...');
-      const analysis = await requestDocumentAnalysis(ctx.title, ctx.pages);
-      await saveDocumentAnalysis(uid, ctx.docId, analysis);
+      await saveDocumentAnalysis(uid, ctx.docId, analysisResult, {
+        storagePath,
+        chunkCount,
+      });
 
       setStage('complete');
       setStatusNote('Study workspace ready.');
       setPendingContext(null);
-      setTimeout(() => {
-        onUploaded(ctx.docId);
-        resetState();
-        onClose();
-      }, 450);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Processing failed.';
-      let failedStep: 'upload' | 'index' | 'analyze' = 'upload';
-      if (!storagePath) {
-        failedStep = 'upload';
-      } else if (!chunksSaved) {
-        failedStep = 'index';
-      } else {
-        failedStep = 'analyze';
-      }
+      onUploaded(ctx.docId);
+      resetState();
+      onClose();
+    } catch (caught: any) {
+      const failedStep: 'upload' | 'index' | 'analyze' =
+        caught?.step ?? (!storagePath ? 'upload' : !chunksSaved ? 'index' : 'analyze');
+      const rawErr = caught?.err ?? caught;
+      const msg = rawErr instanceof Error ? rawErr.message : 'Processing failed.';
 
       if (docRecordCreated) {
         try {
@@ -239,6 +269,8 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
         storagePath,
         docRecordCreated,
         chunksSaved,
+        chunkCount,
+        analysisResult,
         failedStep,
       });
       setStage('error');
@@ -249,13 +281,10 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
   async function handleRetry() {
     if (!pendingContext) return;
     setErrorMsg(null);
-    await runCloudPipeline({
-      ...pendingContext,
-      startAt: pendingContext.failedStep,
-    });
+    await runCloudPipeline(pendingContext);
   }
 
-  const isBusy = ['validating', 'extracting', 'uploading', 'indexing', 'analyzing'].includes(stage);
+  const isBusy = ['validating', 'extracting', 'syncing'].includes(stage);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
@@ -266,7 +295,7 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
               <span className="text-brand-gradient">Upload Study Material</span>
             </h2>
             <p className="text-xs text-[#AEB4BC] mt-0.5">
-              PDF up to 50 MB · Up to 500 pages · Synced securely to your cloud library
+              PDF up to 50 MB · Up to 500 pages · Fast parallel processing
             </p>
           </div>
           <button
@@ -345,9 +374,11 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
                     Page {extractProgress.current} of {extractProgress.total}
                   </div>
                 )}
-                {stage === 'uploading' && (
+                {stage === 'syncing' && (
                   <div className="text-xs text-[#AEB4BC] font-mono tabular-nums mt-0.5">
-                    {uploadPercent}% synced to cloud
+                    {uploadPercent > 0
+                      ? `${uploadPercent}% synced · AI chapter extraction running`
+                      : 'Indexing pages & analyzing with Gemini...'}
                   </div>
                 )}
               </div>
@@ -359,16 +390,12 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
                 style={{
                   width:
                     stage === 'validating'
-                      ? '10%'
+                      ? '12%'
                       : stage === 'extracting'
-                        ? `${15 + Math.round((extractProgress.current / Math.max(1, extractProgress.total)) * 30)}%`
-                        : stage === 'uploading'
-                          ? `${45 + Math.round(uploadPercent * 0.25)}%`
-                          : stage === 'indexing'
-                            ? '78%'
-                            : stage === 'analyzing'
-                              ? '90%'
-                              : '100%',
+                        ? `${15 + Math.round((extractProgress.current / Math.max(1, extractProgress.total)) * 35)}%`
+                        : stage === 'syncing'
+                          ? `${55 + Math.round(uploadPercent * 0.4)}%`
+                          : '100%',
                 }}
               />
             </div>

@@ -2,7 +2,7 @@
 
 ## 1. Data Invariants
 1. **Strict Owner Isolation (PII & Private Study Data)**: No authenticated user may read, list, create, update, or delete another user's profile, documents, page chunks, quizzes, flashcards, chat messages, or Storage PDF files.
-2. **Verified Email Identity**: All Firestore and Storage operations require `request.auth != null && request.auth.token.email_verified == true`.
+2. **Authenticated Non-Anonymous Identity**: All Firestore and Storage operations require `request.auth != null`, a non-anonymous sign-in provider (`sign_in_provider != 'anonymous'`), and a valid account email claim matching the owner `{userId}`.
 3. **Referential Integrity**: Every `StudyQuiz` created at `/users/{userId}/quizzes/{quizId}` must reference an existing parent document at `/users/{userId}/documents/{documentId}`. Every subcollection item (`pageChunks`, `flashcards`, `chatMessages`) must match its parent `{userId}` and `{docId}` path variables and verify parent document existence.
 4. **Immutability & Temporal Integrity**: `userId`, `documentId`, `uid`, and `createdAt` are immutable after creation. All `createdAt` (on create) and `updatedAt` (on create & update) timestamps must strictly equal `request.time`.
 5. **Terminal State Locking**: Once a `StudyQuiz` reaches `status == 'completed'`, its questions, answers, grading results, and score cannot be tampered with via client updates.
@@ -14,7 +14,7 @@
 1. **Unauthenticated Profile Read**: Anonymous client attempts `get /users/userA`.
 2. **Cross-User Document Read**: Authenticated `userB` attempts `get /users/userA/documents/doc1`.
 3. **User Directory Scraping (PII Leak)**: Authenticated `userB` attempts `list /users`.
-4. **Unverified Email Write**: Authenticated user with `email_verified: false` attempts `create /users/userB/documents/doc1`.
+4. **Anonymous / Missing-Email Provider Write**: Anonymous auth user attempts `create /users/userB/documents/doc1`.
 5. **Identity Spoofing on Create**: `userB` creates `/users/userB/documents/doc1` with `userId: "userA"`.
 6. **Shadow / Ghost Field Injection**: `userB` creates `/users/userB/documents/doc1` with an extra unlisted field `isAdmin: true`.
 7. **Timestamp Forgery**: `userB` creates `/users/userB/documents/doc1` with a backdated `createdAt` instead of `serverTimestamp()` (`request.time`).

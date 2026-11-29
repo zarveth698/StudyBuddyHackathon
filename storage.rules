@@ -10,11 +10,13 @@ service firebase.storage {
     // Strict owner-only private study document storage
     match /users/{userId}/documents/{docId}/{fileName} {
       allow read, delete: if request.auth != null
-        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && request.auth.token.email is string
         && request.auth.uid == userId;
 
       allow create, update: if request.auth != null
-        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && request.auth.token.email is string
         && request.auth.uid == userId
         && fileName == 'source.pdf'
         && request.resource != null

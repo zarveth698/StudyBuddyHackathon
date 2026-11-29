@@ -13,6 +13,7 @@ export interface DecodedTokenResult {
   uid: string;
   email?: string;
   email_verified?: boolean;
+  signInProvider?: string;
 }
 
 export type TokenVerifier = (token: string) => Promise<DecodedTokenResult>;
@@ -42,6 +43,7 @@ export const defaultTokenVerifier: TokenVerifier = async (token: string) => {
     uid: decoded.uid,
     email: decoded.email,
     email_verified: decoded.email_verified,
+    signInProvider: decoded.firebase?.sign_in_provider,
   };
 };
 
@@ -51,7 +53,7 @@ export function createAuthMiddleware(verifyToken: TokenVerifier = defaultTokenVe
       const authHeader = req.headers.authorization;
       if (!authHeader || !authHeader.startsWith('Bearer ')) {
         res.status(401).json({
-          error: 'Authentication required. Please sign in with Google to access AI study tools.',
+          error: 'Authentication required. Please sign in to access AI study tools.',
         });
         return;
       }
@@ -68,8 +70,8 @@ export function createAuthMiddleware(verifyToken: TokenVerifier = defaultTokenVe
         return;
       }
 
-      if (decoded.email_verified === false) {
-        res.status(403).json({ error: 'Verified email account required.' });
+      if (decoded.signInProvider === 'anonymous' || !decoded.email) {
+        res.status(403).json({ error: 'A registered email account is required.' });
         return;
       }
 

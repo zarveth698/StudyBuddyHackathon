@@ -10,6 +10,11 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
         "displayName": {
           "type": "string",
           "maxLength": 120
@@ -44,6 +49,7 @@
       },
       "required": [
         "uid",
+        "fullName",
         "displayName",
         "email",
         "photoURL",

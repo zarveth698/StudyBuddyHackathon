@@ -1,8 +1,12 @@
+import { ThinkingLevel } from '@google/genai';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { formatApiError } from '../server.ts';
 import {
   FALLBACK_MODEL_ID,
+  FAST_MODEL_ID,
+  FAST_MODELS,
+  getThinkingLevelForModel,
   isTransientAiError,
   parseJsonResponse,
   PRIMARY_MODEL_ID,
@@ -66,4 +70,11 @@ test('formatApiError converts raw 503 UNAVAILABLE payloads into clean HTTP 503 m
   assert.equal(formatted.status, 503);
   assert.match(formatted.message, /temporarily experiencing high demand/i);
   assert.doesNotMatch(formatted.message, /"status":"UNAVAILABLE"/);
+});
+
+test('FAST_MODELS prioritizes gemini-3.1-flash-lite with MINIMAL thinking and gemini-4-hydrogen fallback with LOW thinking', () => {
+  assert.equal(FAST_MODEL_ID, 'gemini-3.1-flash-lite');
+  assert.deepEqual([...FAST_MODELS], ['gemini-3.1-flash-lite', 'gemini-4-hydrogen']);
+  assert.equal(getThinkingLevelForModel('gemini-3.1-flash-lite'), ThinkingLevel.MINIMAL);
+  assert.equal(getThinkingLevelForModel('gemini-4-hydrogen'), ThinkingLevel.LOW);
 });

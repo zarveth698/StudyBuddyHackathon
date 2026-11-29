@@ -38,9 +38,22 @@ export const PRIMARY_MODEL_ID = 'gemini-4-hydrogen';
 export const FALLBACK_MODEL_ID = 'gemini-3.1-flash-lite';
 const DEFAULT_MODELS = [PRIMARY_MODEL_ID, FALLBACK_MODEL_ID] as const;
 
+export const FAST_MODEL_ID = 'gemini-3.1-flash-lite';
+export const FAST_MODELS = [FAST_MODEL_ID, PRIMARY_MODEL_ID] as const;
+
 export const TUTOR_FAST_MODEL_ID = 'gemini-3.1-flash-lite';
 export const TUTOR_FALLBACK_MODEL_ID = 'gemini-4-hydrogen';
 export const TUTOR_MODELS = [TUTOR_FAST_MODEL_ID, TUTOR_FALLBACK_MODEL_ID] as const;
+
+const FAST_RETRY_OPTIONS = {
+  models: FAST_MODELS,
+  maxRetriesPerModel: 1,
+  baseDelayMs: 400,
+} as const;
+
+export function getThinkingLevelForModel(model: string): ThinkingLevel {
+  return model === FAST_MODEL_ID ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW;
+}
 
 
 function getAiClient(): GoogleGenAI {
@@ -160,15 +173,15 @@ export async function analyzeStudyDocument(pagesInput: ExtractedPageInput[], tit
   const ai = getAiClient();
   const pages = normalizePages(pagesInput);
   const totalPages = pages.length;
-  const chunks = chunkPagesForMapReduce(pages, 42000);
+  const chunks = chunkPagesForMapReduce(pages, 36000);
 
   if (chunks.length === 0) {
     throw new Error('No readable text pages were provided for document analysis.');
   }
 
-  // Analyze chunk(s) and merge chapters, key concepts, and important topics
+  // Analyze chunk(s) in parallel and merge chapters, key concepts, and important topics
   const partialAnalyses = await Promise.all(
-    chunks.slice(0, 6).map(async (chunkPages) => {
+    chunks.slice(0, 5).map(async (chunkPages) => {
       const startP = chunkPages[0].pageNumber;
       const endP = chunkPages[chunkPages.length - 1].pageNumber;
       const context = chunkPages
@@ -178,11 +191,11 @@ export async function analyzeStudyDocument(pagesInput: ExtractedPageInput[], tit
       return withModelRetryAndFallback(async (model) => {
         const response = await ai.models.generateContent({
           model,
-          contents: `Analyze pages ${startP}-${endP} of the study document "${title}".\n\n${context}`,
+          contents: `Analyze pages ${startP}-${endP} of "${title}". Return concise chapters, key concepts, and high-yield exam topics.\n\n${context}`,
           config: {
             systemInstruction:
-              'You are an expert academic study analyst. Extract structured chapters/sections, high-value key concepts, and exam-ready important topics (including definitions, formulas, and key points). Use ONLY facts from the provided pages and provide accurate page numbers within the supplied range.',
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              'You are a fast academic study analyst. Extract concise structured chapters/sections, high-value key concepts, and exam-ready important topics (definitions, formulas, key points) grounded strictly in the provided pages with accurate page numbers.',
+            thinkingConfig: { thinkingLevel: getThinkingLevelForModel(model) },
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -235,7 +248,7 @@ export async function analyzeStudyDocument(pagesInput: ExtractedPageInput[], tit
         });
 
         return parseJsonResponse<any>(response.text);
-      });
+      }, FAST_RETRY_OPTIONS);
     })
   );
 
@@ -285,7 +298,7 @@ export async function generateDocumentSummaries(pagesInput: ExtractedPageInput[]
   const ai = getAiClient();
   const pages = normalizePages(pagesInput);
   const totalPages = pages.length;
-  const chunks = chunkPagesForMapReduce(pages, 42000);
+  const chunks = chunkPagesForMapReduce(pages, 36000);
 
   if (chunks.length === 0) {
     throw new Error('No pages available to summarize.');
@@ -293,7 +306,7 @@ export async function generateDocumentSummaries(pagesInput: ExtractedPageInput[]
 
   // Generate chunk summaries first for large documents, then synthesize
   const chunkResults = await Promise.all(
-    chunks.slice(0, 6).map(async (chunkPages) => {
+    chunks.slice(0, 5).map(async (chunkPages) => {
       const context = chunkPages
         .map((p) => `[Page ${p.pageNumber}]\n${p.text}`)
         .join('\n\n');
@@ -304,7 +317,7 @@ export async function generateDocumentSummaries(pagesInput: ExtractedPageInput[]
           config: {
             systemInstruction:
               'You are an academic study assistant. Produce concise chapter/section summaries grounded strictly in the provided pages. Include accurate startPage and endPage integers.',
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            thinkingConfig: { thinkingLevel: getThinkingLevelForModel(model) },
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -334,7 +347,7 @@ export async function generateDocumentSummaries(pagesInput: ExtractedPageInput[]
           },
         });
         return parseJsonResponse<any>(response.text);
-      });
+      }, FAST_RETRY_OPTIONS);
     })
   );
 
@@ -371,7 +384,7 @@ export async function generateDocumentSummaries(pagesInput: ExtractedPageInput[]
       config: {
         systemInstruction:
           'Synthesize an accurate, clear student study guide from the provided section summaries without adding outside facts.',
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        thinkingConfig: { thinkingLevel: getThinkingLevelForModel(model) },
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
@@ -384,7 +397,7 @@ export async function generateDocumentSummaries(pagesInput: ExtractedPageInput[]
       },
     });
     return parseJsonResponse<any>(response.text);
-  });
+  }, FAST_RETRY_OPTIONS);
 
   return {
     shortSummary: String(synth.shortSummary || '').slice(0, 14000),
@@ -399,7 +412,7 @@ export async function explainConceptSimply(
   concept: string
 ) {
   const ai = getAiClient();
-  const retrieval = buildPageContext(pagesInput, concept, 55000);
+  const retrieval = buildPageContext(pagesInput, concept, 28000);
 
   return withModelRetryAndFallback(async (model) => {
     const response = await ai.models.generateContent({
@@ -408,7 +421,7 @@ export async function explainConceptSimply(
       config: {
         systemInstruction:
           'Explain the requested concept in plain, intuitive language suitable for a student seeing it for the first time. Ground the explanation in the uploaded document pages, provide a concrete everyday analogy, list 3-4 simple steps or takeaways, and cite the relevant page number(s). If the concept is not present in the document, state so honestly.',
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        thinkingConfig: { thinkingLevel: getThinkingLevelForModel(model) },
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
@@ -452,7 +465,7 @@ export async function explainConceptSimply(
       citations: validCitations,
       grounded: Boolean(parsed.grounded) && validCitations.length > 0,
     };
-  });
+  }, FAST_RETRY_OPTIONS);
 }
 
 export async function generateAdaptiveQuizQuestions(params: {
@@ -489,12 +502,46 @@ export async function generateAdaptiveQuizQuestions(params: {
     plan.targetedWeakTopics.length > 0
       ? plan.targetedWeakTopics.join(' ')
       : params.title;
-  const retrieval = buildPageContext(params.pages, retrievalQuery, 65000);
+  const retrieval = buildPageContext(params.pages, retrievalQuery, 28000);
 
   const adaptiveInstruction =
     plan.targetedWeakTopics.length > 0
       ? `ADAPTIVE FOCUS: Dedicate approximately ${plan.weakTopicQuota} of ${safeCount} questions specifically to the student's weak topics: ${plan.targetedWeakTopics.join(', ')}. Use the remaining ${plan.generalQuota} questions for broader comprehension.`
       : 'Distribute questions evenly across the major concepts in the provided pages.';
+
+  const includesShortAnswer = allowedTypes.includes('short_answer');
+  const itemProperties: Record<string, any> = {
+    type: {
+      type: Type.STRING,
+      enum: allowedTypes,
+    },
+    prompt: { type: Type.STRING },
+    options: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+    correctAnswer: { type: Type.STRING },
+    explanation: { type: Type.STRING },
+    topic: { type: Type.STRING },
+    pageRef: { type: Type.INTEGER },
+  };
+  const requiredFields = ['type', 'prompt', 'options', 'correctAnswer', 'explanation', 'topic', 'pageRef'];
+
+  if (includesShortAnswer) {
+    itemProperties.referenceAnswer = { type: Type.STRING };
+    itemProperties.scoringRubric = {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          criterion: { type: Type.STRING },
+          weight: { type: Type.NUMBER },
+        },
+        required: ['criterion', 'weight'],
+      },
+    };
+    requiredFields.push('referenceAnswer', 'scoringRubric');
+  }
 
   const collected: QuizQuestionInput[] = [];
   const maxGenerationPasses = 2;
@@ -517,7 +564,7 @@ export async function generateAdaptiveQuizQuestions(params: {
         contents,
         config: {
           systemInstruction,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          thinkingConfig: { thinkingLevel: getThinkingLevelForModel(model) },
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -526,44 +573,8 @@ export async function generateAdaptiveQuizQuestions(params: {
                 type: Type.ARRAY,
                 items: {
                   type: Type.OBJECT,
-                  properties: {
-                    type: {
-                      type: Type.STRING,
-                      enum: allowedTypes,
-                    },
-                    prompt: { type: Type.STRING },
-                    options: {
-                      type: Type.ARRAY,
-                      items: { type: Type.STRING },
-                    },
-                    correctAnswer: { type: Type.STRING },
-                    referenceAnswer: { type: Type.STRING },
-                    scoringRubric: {
-                      type: Type.ARRAY,
-                      items: {
-                        type: Type.OBJECT,
-                        properties: {
-                          criterion: { type: Type.STRING },
-                          weight: { type: Type.NUMBER },
-                        },
-                        required: ['criterion', 'weight'],
-                      },
-                    },
-                    explanation: { type: Type.STRING },
-                    topic: { type: Type.STRING },
-                    pageRef: { type: Type.INTEGER },
-                  },
-                  required: [
-                    'type',
-                    'prompt',
-                    'options',
-                    'correctAnswer',
-                    'referenceAnswer',
-                    'scoringRubric',
-                    'explanation',
-                    'topic',
-                    'pageRef',
-                  ],
+                  properties: itemProperties,
+                  required: requiredFields,
                 },
               },
             },
@@ -572,7 +583,7 @@ export async function generateAdaptiveQuizQuestions(params: {
         },
       });
       return parseJsonResponse<any>(response.text);
-    });
+    }, FAST_RETRY_OPTIONS);
 
     const rawList = Array.isArray(generated.questions) ? generated.questions : [];
     const accepted = filterAndNormalizeGeneratedQuestions({
@@ -646,7 +657,7 @@ export async function gradeQuizSubmission(params: {
             config: {
               systemInstruction:
                 'You are an academic grader evaluating a student short-answer response against a scoring rubric and reference answer. Assign a numeric score from 0.0 to 1.0 (use 0.0 for wrong/irrelevant, 0.25-0.75 for partial understanding matching some rubric criteria, and 1.0 for complete mastery). List matchedCriteria and missingCriteria concisely, and write 1-2 sentences of constructive feedback referencing the source page.',
-              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              thinkingConfig: { thinkingLevel: getThinkingLevelForModel(model) },
               responseMimeType: 'application/json',
               responseSchema: {
                 type: Type.OBJECT,
@@ -668,7 +679,7 @@ export async function gradeQuizSubmission(params: {
           });
 
           return parseJsonResponse<any>(response.text);
-        });
+        }, FAST_RETRY_OPTIONS);
 
         const { earned, verdict } = normalizeSemanticScore(Number(aiGrade.score));
         return {
@@ -716,7 +727,7 @@ export async function generateStudyFlashcards(
 ) {
   const ai = getAiClient();
   const safeCount = Math.max(4, Math.min(24, count));
-  const retrieval = buildPageContext(pagesInput, title, 65000);
+  const retrieval = buildPageContext(pagesInput, title, 30000);
 
   const generated = await withModelRetryAndFallback(async (model) => {
     const response = await ai.models.generateContent({
@@ -725,7 +736,7 @@ export async function generateStudyFlashcards(
       config: {
         systemInstruction:
           'Generate clear, concise Q&A flashcards for exam revision. Keep fronts focused on one question or term, backs clear and accurate, and attach the exact pageRef integer.',
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        thinkingConfig: { thinkingLevel: getThinkingLevelForModel(model) },
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
@@ -749,7 +760,7 @@ export async function generateStudyFlashcards(
       },
     });
     return parseJsonResponse<any>(response.text);
-  });
+  }, FAST_RETRY_OPTIONS);
 
   const list = Array.isArray(generated.flashcards) ? generated.flashcards : [];
   return list.slice(0, safeCount).map((card: any) => ({
@@ -770,11 +781,16 @@ export async function streamGroundedChat(
   res: Response
 ) {
   const ai = getAiClient();
-  const retrieval = buildPageContext(params.pages, params.question, 68000);
+  const retrieval = buildPageContext(params.pages, params.question, 34000);
 
+  // Disable proxy buffering for instant time-to-first-token SSE transmission
   res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  if (typeof res.flushHeaders === 'function') {
+    res.flushHeaders();
+  }
 
   const historyText = params.history
     .slice(-6)
@@ -789,6 +805,10 @@ ${retrieval.contextText}
 Student Question: ${params.question}`;
 
   let fullText = '';
+  let clientDisconnected = false;
+  res.on('close', () => {
+    clientDisconnected = true;
+  });
 
   await withModelRetryAndFallback(
     async (model) => {
@@ -798,11 +818,12 @@ Student Question: ${params.question}`;
         config: {
           systemInstruction:
             'You are Study Buddy, a strictly grounded academic tutor. Answer the student question using ONLY the provided document excerpts. Always include exact inline page citations formatted as [Page N] (for example: [Page 4]) for every factual claim. If the answer cannot be found in the provided document excerpts, reply clearly: "This information was not found in the uploaded document." and do NOT invent facts or cite pages.',
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          thinkingConfig: { thinkingLevel: getThinkingLevelForModel(model) },
         },
       });
 
       for await (const chunk of stream) {
+        if (clientDisconnected) break;
         const chunkText = chunk.text ?? '';
         if (chunkText) {
           fullText += chunkText;
@@ -810,24 +831,29 @@ Student Question: ${params.question}`;
         }
       }
     },
-    { canRetry: () => fullText.length === 0 }
+    {
+      ...FAST_RETRY_OPTIONS,
+      canRetry: () => fullText.length === 0 && !clientDisconnected,
+    }
   );
 
-  const refused = isRefusalResponse(fullText);
-  const citations = refused
-    ? []
-    : extractCitationsFromAnswer(fullText, retrieval.totalPages, retrieval.includedPages);
-  const grounded = !refused && citations.length > 0;
+  if (!clientDisconnected) {
+    const refused = isRefusalResponse(fullText);
+    const citations = refused
+      ? []
+      : extractCitationsFromAnswer(fullText, retrieval.totalPages, retrieval.includedPages);
+    const grounded = !refused && citations.length > 0;
 
-  res.write(
-    `data: ${JSON.stringify({
-      type: 'done',
-      citations,
-      grounded,
-      retrievedPages: [...retrieval.includedPages].sort((a, b) => a - b),
-    })}\n\n`
-  );
-  res.end();
+    res.write(
+      `data: ${JSON.stringify({
+        type: 'done',
+        citations,
+        grounded,
+        retrievedPages: [...retrieval.includedPages].sort((a, b) => a - b),
+      })}\n\n`
+    );
+    res.end();
+  }
 }
 
 export async function generatePersonalizedStudyPlan(input: PlannerGenerationInput) {
@@ -847,7 +873,7 @@ export async function generatePersonalizedStudyPlan(input: PlannerGenerationInpu
       contents,
       config: {
         systemInstruction,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        thinkingConfig: { thinkingLevel: getThinkingLevelForModel(model) },
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
@@ -898,7 +924,7 @@ export async function generatePersonalizedStudyPlan(input: PlannerGenerationInpu
       },
     });
     return parseJsonResponse<any>(response.text);
-  });
+  }, FAST_RETRY_OPTIONS);
 
   const normalized = normalizeGeneratedStudyPlan({
     rawPlan,

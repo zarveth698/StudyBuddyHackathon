@@ -287,18 +287,18 @@ export function Sidebar({
           {profile?.photoURL ? (
             <img
               src={profile.photoURL}
-              alt={profile.displayName || 'User avatar'}
+              alt={profile.fullName || profile.displayName || 'User avatar'}
               referrerPolicy="no-referrer"
               className="w-8 h-8 rounded-full object-cover border border-[#383838] shrink-0"
             />
           ) : (
             <div className="w-8 h-8 rounded-full bg-[#242424] border border-[#383838] text-[#F5F5F5] text-xs font-semibold flex items-center justify-center shrink-0">
-              {(profile?.displayName || 'S').charAt(0).toUpperCase()}
+              {(profile?.fullName || profile?.displayName || 'S').charAt(0).toUpperCase()}
             </div>
           )}
           <div className="min-w-0">
             <div className="text-xs font-medium text-[#F5F5F5] truncate">
-              {profile?.displayName || 'Student'}
+              {profile?.fullName || profile?.displayName || 'Student'}
             </div>
             <div className="text-[11px] text-[#AEB4BC] truncate">
               {profile?.email || ''}
