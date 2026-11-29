@@ -25,7 +25,7 @@ Study Buddy makes studying easier by using Gemini AI and Firebase to analyze lea
 Judges can explore the full application immediately using the **Demo Login** button on the login page or by signing in with the demo credentials below:
 
 - **Demo Email:** `demo@studybuddy.app`
-- **Demo Password:** `StudyBuddyDemo!2026` *(configurable via `VITE_DEMO_EMAIL` and `VITE_DEMO_PASSWORD`)*
+- **Demo Password:** `demo123` *(configurable via `VITE_DEMO_EMAIL` and `VITE_DEMO_PASSWORD`)*
 
 Upon signing in with the demo account, Study Buddy automatically seeds a sample DBMS study document (with PDF preview, summaries, topics, flashcards, quiz history, weak-topic analytics, an active study plan, and an AI tutor conversation) once so all features can be tested right away.
 
