@@ -339,7 +339,7 @@ export function UploadPdfModal({ open, uid, onClose, onUploaded }: UploadPdfModa
                 <Loader2 className="w-5 h-5 text-[#FF9800] animate-spin shrink-0" />
               )}
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold text-[#F5F5F5]">{statusNote}</div>
+                <div className="text-sm font-semibold font-secondary text-[#F5F5F5]">{statusNote}</div>
                 {stage === 'extracting' && extractProgress.total > 0 && (
                   <div className="text-xs text-[#AEB4BC] font-mono tabular-nums mt-0.5">
                     Page {extractProgress.current} of {extractProgress.total}

@@ -161,7 +161,7 @@ export function OverviewAndSummariesTab({
                     className="p-4 space-y-1.5 hover:bg-[#2A2A2A] transition-colors first:rounded-t-xl last:rounded-b-xl"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div className="text-sm font-semibold text-[#F5F5F5]">
+                      <div className="text-sm font-semibold font-secondary text-[#F5F5F5]">
                         {idx + 1}. {ch.title}
                       </div>
                       <button
@@ -172,7 +172,7 @@ export function OverviewAndSummariesTab({
                         pp. {ch.startPage}–{ch.endPage}
                       </button>
                     </div>
-                    <p className="text-xs text-[#AEB4BC] leading-relaxed">{ch.summary}</p>
+                    <p className="text-xs font-body text-[#AEB4BC] leading-[1.6]">{ch.summary}</p>
                   </div>
                 ))}
               </div>
@@ -189,11 +189,11 @@ export function OverviewAndSummariesTab({
                     className="p-4 space-y-1.5 hover:bg-[#2A2A2A] transition-colors first:rounded-t-xl last:rounded-b-xl"
                   >
                     <div className="flex items-center justify-between gap-3">
-                      <div className="text-sm font-semibold text-[#F5F5F5]">{kc.term}</div>
+                      <div className="text-sm font-semibold font-secondary text-[#F5F5F5]">{kc.term}</div>
                       <div className="flex items-center gap-3 text-xs shrink-0">
                         <span
                           className={
-                            kc.importance === 'high' ? 'text-[#FFC107] font-medium' : 'text-[#AEB4BC]'
+                            kc.importance === 'high' ? 'text-[#FFC107] font-medium font-secondary' : 'text-[#AEB4BC]'
                           }
                         >
                           {kc.importance === 'high' ? 'High Priority' : 'Core'}
@@ -207,7 +207,7 @@ export function OverviewAndSummariesTab({
                         </button>
                       </div>
                     </div>
-                    <p className="text-xs text-[#AEB4BC] leading-relaxed">{kc.definition}</p>
+                    <p className="text-xs font-body text-[#AEB4BC] leading-[1.6]">{kc.definition}</p>
                   </div>
                 ))}
               </div>
@@ -307,13 +307,13 @@ export function OverviewAndSummariesTab({
           </div>
 
           {summaryType === 'short' && (
-            <div className="bg-[#242424] border border-[#383838] rounded-xl p-5 text-sm text-[#F5F5F5] leading-relaxed whitespace-pre-wrap">
+            <div className="bg-[#242424] border border-[#383838] rounded-xl p-5 text-sm font-body text-[#F5F5F5] leading-[1.65] whitespace-pre-wrap">
               {document.shortSummary}
             </div>
           )}
 
           {summaryType === 'detailed' && (
-            <div className="bg-[#242424] border border-[#383838] rounded-xl p-5 text-sm text-[#F5F5F5] leading-relaxed whitespace-pre-wrap">
+            <div className="bg-[#242424] border border-[#383838] rounded-xl p-5 text-sm font-body text-[#F5F5F5] leading-[1.65] whitespace-pre-wrap">
               {document.detailedSummary}
             </div>
           )}
@@ -399,14 +399,14 @@ export function OverviewAndSummariesTab({
         )}
 
         {simplifiedResult && (
-          <div className="pt-3 border-t border-[#383838] space-y-3 text-sm">
-            <div className="font-semibold text-[#FFC107]">
+          <div className="pt-3 border-t border-[#383838] space-y-3 text-sm font-body">
+            <div className="font-semibold font-secondary text-[#FFC107]">
               Plain-Language Guide: {simplifiedResult.concept}
             </div>
-            <p className="text-[#F5F5F5] leading-relaxed">{simplifiedResult.simpleExplanation}</p>
+            <p className="text-[#F5F5F5] leading-[1.65]">{simplifiedResult.simpleExplanation}</p>
             {simplifiedResult.analogy && (
-              <div className="p-3 bg-[#181818] rounded-lg border border-[#383838] text-xs text-[#AEB4BC]">
-                <span className="font-semibold text-[#FF9800]">Everyday Analogy: </span>
+              <div className="p-3 bg-[#181818] rounded-lg border border-[#383838] text-xs text-[#AEB4BC] leading-relaxed">
+                <span className="font-semibold font-secondary text-[#FF9800]">Everyday Analogy: </span>
                 {simplifiedResult.analogy}
               </div>
             )}

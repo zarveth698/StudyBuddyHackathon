@@ -7,6 +7,8 @@
 4. **Immutability & Temporal Integrity**: `userId`, `documentId`, `uid`, and `createdAt` are immutable after creation. All `createdAt` (on create) and `updatedAt` (on create & update) timestamps must strictly equal `request.time`.
 5. **Terminal State Locking**: Once a `StudyQuiz` reaches `status == 'completed'`, its questions, answers, grading results, and score cannot be tampered with via client updates.
 6. **PDF Storage Safety**: Uploaded Storage files under `/users/{userId}/documents/{docId}/{fileName}` must be `application/pdf` and `<= 50 MiB`.
+7. **Study Plan Ownership & Terminal Archiving**: Every `StudyPlan` under `/users/{userId}/studyPlans/{planId}` is strictly owner-isolated (`isOwner(userId)`), validates bounded arrays (`subjects <= 20`, `preferredDays <= 7`, `aiRecommendations <= 10`, `tasks <= 60`), and forbids updates once `status == 'archived'`.
+8. **Standalone AI Tutor Isolation**: Every `AiConversation` under `/users/{userId}/aiConversations/{conversationId}` and nested `AiMessage` under `/messages/{messageId}` is strictly owner-isolated (`isOwner(userId)`), verifies parent conversation existence on message creation, and keeps messages immutable.
 
 ## 2. The "Dirty Dozen" Attack Payloads (All Must Fail with PERMISSION_DENIED)
 1. **Unauthenticated Profile Read**: Anonymous client attempts `get /users/userA`.
@@ -19,5 +21,5 @@
 8. **ID Poisoning**: `userB` attempts `create /users/userB/documents/invalid$id!..` with illegal characters or oversized ID (`> 128` chars).
 9. **Orphaned Quiz Creation**: `userB` creates `/users/userB/quizzes/q1` referencing a non-existent `documentId: "missing_doc"`.
 10. **Completed Quiz Score Tampering**: `userB` attempts `update /users/userB/quizzes/q1` (already `status == 'completed'`) to raise `scorePercent` to `100`.
-11. **Oversized String / Resource Poisoning**: `userB` attempts to write a `shortSummary` exceeding `15000` characters or a `title` exceeding `200` characters.
+11. **Oversized String / Resource Poisoning**: `userB` attempts to write a `shortSummary` exceeding `15000` characters or a `StudyPlan` with `> 60` tasks.
 12. **Storage Non-PDF / Oversized Upload**: `userB` uploads `malware.exe` (`application/x-msdownload`) or a `60 MiB` PDF to `/users/userB/documents/doc1/source.pdf`, or attempts to read `/users/userA/documents/doc1/source.pdf`.

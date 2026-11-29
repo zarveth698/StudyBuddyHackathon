@@ -17,17 +17,40 @@
           }
         } catch (_) {}
 
+        function isExtensionError(filename, message, err) {
+          var src = String(filename || '');
+          var msg = String(message || (err && err.message) || err || '');
+          var stack = String((err && err.stack) || '');
+          if (
+            src.indexOf('chrome-extension://') === 0 ||
+            src.indexOf('moz-extension://') === 0 ||
+            stack.indexOf('chrome-extension://') !== -1 ||
+            stack.indexOf('moz-extension://') !== -1
+          ) {
+            return true;
+          }
+          if (msg.indexOf('Failed to connect to MetaMask') !== -1) {
+            return true;
+          }
+          return false;
+        }
+
         window.addEventListener(
           'error',
           function (event) {
-            var src = (event && event.filename) || '';
-            var msg = (event && event.message) || '';
-            if (
-              src.indexOf('chrome-extension://') === 0 ||
-              (msg.indexOf('Cannot set property fetch') !== -1 &&
-                event.error &&
-                String(event.error.stack || '').indexOf('chrome-extension://') !== -1)
-            ) {
+            if (isExtensionError(event && event.filename, event && event.message, event && event.error)) {
+              event.preventDefault();
+              event.stopImmediatePropagation();
+            }
+          },
+          true
+        );
+
+        window.addEventListener(
+          'unhandledrejection',
+          function (event) {
+            var reason = event && event.reason;
+            if (isExtensionError('', reason && reason.message, reason)) {
               event.preventDefault();
               event.stopImmediatePropagation();
             }
@@ -42,9 +65,12 @@
     <meta property="og:description" content="Your Personal AI Study Assistant — upload PDFs for AI summaries, exam topics, adaptive quizzes, flashcards, and grounded Q&A." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
+    <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://api.fontshare.com/v2/css?f[]=satoshi@1&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Poppins:wght@500;600&display=swap" rel="stylesheet" />
   </head>
   <body class="bg-[#121212] text-[#F5F5F5] antialiased selection:bg-[#FF9800]/30 selection:text-[#F5F5F5]">
     <div id="root"></div>

@@ -21,10 +21,27 @@ import {
   validateCitations,
   type ExtractedPageInput,
 } from './retrieval.ts';
+import {
+  buildStudyPlannerPromptConfig,
+  computeTargetStudyDates,
+  normalizeGeneratedStudyPlan,
+  type PlannerGenerationInput,
+} from './studyPlanner.ts';
+import {
+  buildTutorAgentPromptConfig,
+  type TutorDifficultyLevel,
+  type TutorHistoryTurn,
+  type TutorPromptImage,
+} from './tutorAgent.ts';
 
 export const PRIMARY_MODEL_ID = 'gemini-4-hydrogen';
 export const FALLBACK_MODEL_ID = 'gemini-3.1-flash-lite';
 const DEFAULT_MODELS = [PRIMARY_MODEL_ID, FALLBACK_MODEL_ID] as const;
+
+export const TUTOR_FAST_MODEL_ID = 'gemini-3.1-flash-lite';
+export const TUTOR_FALLBACK_MODEL_ID = 'gemini-4-hydrogen';
+export const TUTOR_MODELS = [TUTOR_FAST_MODEL_ID, TUTOR_FALLBACK_MODEL_ID] as const;
+
 
 function getAiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -812,3 +829,156 @@ Student Question: ${params.question}`;
   );
   res.end();
 }
+
+export async function generatePersonalizedStudyPlan(input: PlannerGenerationInput) {
+  const ai = getAiClient();
+  const targetDates = computeTargetStudyDates(
+    input.todayIso,
+    input.examDate,
+    input.preferredDays,
+    14
+  );
+
+  const { systemInstruction, contents } = buildStudyPlannerPromptConfig(input, targetDates);
+
+  const rawPlan = await withModelRetryAndFallback(async (model) => {
+    const response = await ai.models.generateContent({
+      model,
+      contents,
+      config: {
+        systemInstruction,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            planTitle: { type: Type.STRING },
+            adaptiveSummary: { type: Type.STRING },
+            aiRecommendations: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+            },
+            tasks: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  date: { type: Type.STRING },
+                  topic: { type: Type.STRING },
+                  subject: { type: Type.STRING },
+                  activityType: {
+                    type: Type.STRING,
+                    enum: ['study', 'revision', 'practice_quiz', 'flashcards', 'mock_review'],
+                  },
+                  durationMinutes: { type: Type.INTEGER },
+                  priority: {
+                    type: Type.STRING,
+                    enum: ['high', 'medium', 'low'],
+                  },
+                  documentId: { type: Type.STRING },
+                  chapterRef: { type: Type.STRING },
+                  notes: { type: Type.STRING },
+                },
+                required: [
+                  'date',
+                  'topic',
+                  'subject',
+                  'activityType',
+                  'durationMinutes',
+                  'priority',
+                  'documentId',
+                  'chapterRef',
+                  'notes',
+                ],
+              },
+            },
+          },
+          required: ['planTitle', 'adaptiveSummary', 'aiRecommendations', 'tasks'],
+        },
+      },
+    });
+    return parseJsonResponse<any>(response.text);
+  });
+
+  const normalized = normalizeGeneratedStudyPlan({
+    rawPlan,
+    input,
+    targetDates,
+  });
+
+  if (normalized.tasks.length === 0) {
+    throw new Error('Could not generate study tasks for the selected preferences. Please try again.');
+  }
+
+  return normalized;
+}
+
+export async function streamTutorAgentChat(
+  params: {
+    message: string;
+    history: TutorHistoryTurn[];
+    difficultyLevel: TutorDifficultyLevel;
+    subjectFocus: string;
+    images?: TutorPromptImage[];
+  },
+  res: Response
+) {
+  const ai = getAiClient();
+  const { systemInstruction, contents } = buildTutorAgentPromptConfig(params);
+
+  // Disable proxy buffering for instant time-to-first-token SSE transmission
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  if (typeof res.flushHeaders === 'function') {
+    res.flushHeaders();
+  }
+
+  let fullText = '';
+  let clientDisconnected = false;
+  res.on('close', () => {
+    clientDisconnected = true;
+  });
+
+  await withModelRetryAndFallback(
+    async (model) => {
+      // gemini-3.1-flash-lite uses ThinkingLevel.MINIMAL to eliminate thinking latency completely.
+      // gemini-4-hydrogen fallback uses ThinkingLevel.LOW.
+      const thinkingLevel =
+        model === TUTOR_FAST_MODEL_ID ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW;
+
+      const stream = await ai.models.generateContentStream({
+        model,
+        contents,
+        config: {
+          systemInstruction,
+          thinkingConfig: { thinkingLevel },
+        },
+      });
+
+      for await (const chunk of stream) {
+        if (clientDisconnected) break;
+        const chunkText = chunk.text ?? '';
+        if (chunkText) {
+          fullText += chunkText;
+          res.write(`data: ${JSON.stringify({ type: 'chunk', text: chunkText })}\n\n`);
+        }
+      }
+    },
+    {
+      models: TUTOR_MODELS,
+      maxRetriesPerModel: 1,
+      baseDelayMs: 400,
+      canRetry: () => fullText.length === 0 && !clientDisconnected,
+    }
+  );
+
+  if (!clientDisconnected) {
+    res.write(`data: ${JSON.stringify({ type: 'done', fullText })}\n\n`);
+    res.end();
+  }
+}
+
+
+

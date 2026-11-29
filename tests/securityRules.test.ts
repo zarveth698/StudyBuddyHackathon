@@ -13,6 +13,13 @@ test('firestore.rules enforces Eight Pillars and Dirty Dozen invariants', () => 
   assert.ok(rules.includes('isValidId('));
   assert.ok(rules.includes('isValidPdfBinaryChunk('));
   assert.ok(rules.includes('match /pdfBinaryChunks/{chunkId}'));
+  assert.ok(rules.includes('isValidStudyPlan('));
+  assert.ok(rules.includes('match /studyPlans/{planId}'));
+  assert.ok(rules.includes('isValidAiConversation('));
+  assert.ok(rules.includes('isValidAiMessage('));
+  assert.ok(rules.includes('match /aiConversations/{conversationId}'));
+  assert.ok(rules.includes('match /messages/{messageId}'));
+  assert.ok(rules.includes("existing().status == 'active'"));
   assert.ok(rules.includes("existing().status != 'completed'"), 'Completed quizzes must be locked');
   assert.ok(rules.includes('incoming().createdAt == request.time'));
   assert.ok(rules.includes('incoming().updatedAt == request.time'));

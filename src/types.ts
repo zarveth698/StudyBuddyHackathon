@@ -194,3 +194,100 @@ export type StudyStudioTab =
   | 'quiz'
   | 'flashcards'
   | 'chat';
+
+export type Weekday = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun';
+
+export type PlannerActivityType =
+  | 'study'
+  | 'revision'
+  | 'practice_quiz'
+  | 'flashcards'
+  | 'mock_review';
+
+export type PlannerPriority = 'high' | 'medium' | 'low';
+
+export interface StudyPlanTask {
+  id: string;
+  date: string; // YYYY-MM-DD
+  dayOfWeek: Weekday;
+  topic: string;
+  subject: string;
+  activityType: PlannerActivityType;
+  durationMinutes: number;
+  priority: PlannerPriority;
+  completed: boolean;
+  completedAt: string;
+  documentId: string;
+  chapterRef: string;
+  notes: string;
+}
+
+export interface StudyPlannerPreferences {
+  examDate: string;
+  subjects: string[];
+  dailyStudyMinutes: number;
+  preferredDays: Weekday[];
+  studyGoals: string;
+}
+
+export interface StudyPlan {
+  id: string;
+  userId: string;
+  title: string;
+  examDate: string;
+  subjects: string[];
+  dailyStudyMinutes: number;
+  preferredDays: Weekday[];
+  studyGoals: string;
+  status: 'active' | 'archived';
+  aiRecommendations: string[];
+  adaptiveSummary: string;
+  masteredTopicsSnapshot: string[];
+  weakTopicsSnapshot: string[];
+  tasks: StudyPlanTask[];
+  lastQuizCount: number;
+  lastQuizSignature: string;
+  lastAdaptedAt: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type TutorDifficultyLevel = 'auto' | 'beginner' | 'intermediate' | 'advanced';
+
+export interface AiConversation {
+  id: string;
+  userId: string;
+  title: string;
+  difficultyLevel: TutorDifficultyLevel;
+  subjectFocus: string;
+  messageCount: number;
+  lastMessagePreview: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface AttachedImageItem {
+  name: string;
+  mimeType: string;
+  dataBase64: string;
+}
+
+export interface AttachedImageDraft extends AttachedImageItem {
+  id: string;
+  previewUrl: string;
+  sizeBytes: number;
+}
+
+export interface AiChatMessage {
+  id: string;
+  userId: string;
+  conversationId: string;
+  role: 'user' | 'assistant';
+  content: string;
+  difficultyLevel: TutorDifficultyLevel;
+  images?: AttachedImageItem[];
+  createdAt?: unknown;
+}
+
+
+

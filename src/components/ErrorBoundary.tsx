@@ -33,11 +33,11 @@ export class ErrorBoundary extends React.Component<
           <div className="max-w-lg w-full bg-[#242424] border border-[#383838] rounded-xl p-8 space-y-4">
             <div className="flex items-center gap-3 text-rose-400">
               <AlertTriangle className="w-6 h-6 shrink-0" />
-              <h1 className="text-lg font-semibold text-[#F5F5F5]">
+              <h1 className="text-lg font-semibold font-display text-[#F5F5F5]">
                 Something went wrong in Study Buddy
               </h1>
             </div>
-            <p className="text-sm text-[#AEB4BC] leading-relaxed break-words">
+            <p className="text-sm font-body text-[#AEB4BC] leading-relaxed break-words">
               {this.state.message}
             </p>
             <button

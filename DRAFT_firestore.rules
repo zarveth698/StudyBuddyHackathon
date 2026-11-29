@@ -205,6 +205,84 @@ service cloud.firestore {
       && data.createdAt is timestamp;
     }
 
+    // Validation Blueprint: StudyPlan
+    function isValidStudyPlan(data, userId) {
+      return data.keys().hasAll([
+        'userId', 'title', 'examDate', 'subjects', 'dailyStudyMinutes', 'preferredDays',
+        'studyGoals', 'status', 'aiRecommendations', 'adaptiveSummary',
+        'masteredTopicsSnapshot', 'weakTopicsSnapshot', 'tasks',
+        'lastQuizCount', 'lastQuizSignature', 'lastAdaptedAt', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'userId', 'title', 'examDate', 'subjects', 'dailyStudyMinutes', 'preferredDays',
+        'studyGoals', 'status', 'aiRecommendations', 'adaptiveSummary',
+        'masteredTopicsSnapshot', 'weakTopicsSnapshot', 'tasks',
+        'lastQuizCount', 'lastQuizSignature', 'lastAdaptedAt', 'createdAt', 'updatedAt'
+      ])
+      && data.userId is string && data.userId == userId && isValidId(data.userId)
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+      && data.examDate is string && data.examDate.size() >= 10 && data.examDate.size() <= 20
+      && isValidBoundedArray(data.subjects, 20)
+      && (data.subjects.size() == 0 || data.subjects[0] is string)
+      && data.dailyStudyMinutes is number && data.dailyStudyMinutes >= 15 && data.dailyStudyMinutes <= 720
+      && isValidBoundedArray(data.preferredDays, 7)
+      && data.preferredDays.size() >= 1 && data.preferredDays[0] is string
+      && data.studyGoals is string && data.studyGoals.size() <= 1000
+      && data.status in ['active', 'archived']
+      && isValidBoundedArray(data.aiRecommendations, 10)
+      && (data.aiRecommendations.size() == 0 || data.aiRecommendations[0] is string)
+      && data.adaptiveSummary is string && data.adaptiveSummary.size() <= 1500
+      && isValidBoundedArray(data.masteredTopicsSnapshot, 30)
+      && (data.masteredTopicsSnapshot.size() == 0 || data.masteredTopicsSnapshot[0] is string)
+      && isValidBoundedArray(data.weakTopicsSnapshot, 30)
+      && (data.weakTopicsSnapshot.size() == 0 || data.weakTopicsSnapshot[0] is string)
+      && isValidBoundedArray(data.tasks, 60)
+      && (data.tasks.size() == 0 || data.tasks[0] is map)
+      && data.lastQuizCount is number && data.lastQuizCount >= 0
+      && data.lastQuizSignature is string && data.lastQuizSignature.size() <= 300
+      && data.lastAdaptedAt is string && data.lastAdaptedAt.size() <= 60
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: AiConversation
+    function isValidAiConversation(data, userId) {
+      return data.keys().hasAll([
+        'userId', 'title', 'difficultyLevel', 'subjectFocus',
+        'messageCount', 'lastMessagePreview', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'userId', 'title', 'difficultyLevel', 'subjectFocus',
+        'messageCount', 'lastMessagePreview', 'createdAt', 'updatedAt'
+      ])
+      && data.userId is string && data.userId == userId && isValidId(data.userId)
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+      && data.difficultyLevel in ['auto', 'beginner', 'intermediate', 'advanced']
+      && data.subjectFocus is string && data.subjectFocus.size() <= 100
+      && data.messageCount is number && data.messageCount >= 0 && data.messageCount <= 500
+      && data.lastMessagePreview is string && data.lastMessagePreview.size() <= 240
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: AiMessage
+    function isValidAiMessage(data, userId, conversationId) {
+      return data.keys().hasAll([
+        'userId', 'conversationId', 'role', 'content', 'difficultyLevel', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'userId', 'conversationId', 'role', 'content', 'difficultyLevel', 'createdAt', 'images'
+      ])
+      && data.userId is string && data.userId == userId && isValidId(data.userId)
+      && data.conversationId is string && data.conversationId == conversationId && isValidId(data.conversationId)
+      && data.role in ['user', 'assistant']
+      && data.content is string && data.content.size() >= 1 && data.content.size() <= 30000
+      && data.difficultyLevel in ['auto', 'beginner', 'intermediate', 'advanced']
+      && data.createdAt is timestamp
+      && (!('images' in data) || (isValidBoundedArray(data.images, 5) && (data.images.size() == 0 || data.images[0] is map)));
+    }
+
+
     // Users collection (PII isolated strictly to owner, list disabled)
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
@@ -224,6 +302,76 @@ service cloud.firestore {
           'displayName', 'photoURL', 'weakTopics', 'totalQuizzesCompleted', 'averageScore', 'updatedAt'
         ]);
       allow delete: if isValidId(userId) && isOwner(userId);
+
+      // User Study Plans collection (owner-scoped, adaptive schedule & task completion)
+      match /studyPlans/{planId} {
+        allow get: if isValidId(userId) && isValidId(planId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(planId)
+          && isValidStudyPlan(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(planId)
+          && existing().status == 'active'
+          && isValidStudyPlan(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (incoming().diff(existing()).affectedKeys().hasOnly(['tasks', 'updatedAt']))
+            || (incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'examDate', 'subjects', 'dailyStudyMinutes', 'preferredDays',
+              'studyGoals', 'aiRecommendations', 'adaptiveSummary',
+              'masteredTopicsSnapshot', 'weakTopicsSnapshot', 'tasks',
+              'lastQuizCount', 'lastQuizSignature', 'lastAdaptedAt', 'updatedAt'
+            ]))
+            || (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          );
+        allow delete: if isValidId(userId) && isValidId(planId) && isOwner(userId);
+      }
+
+      // User Standalone Study Buddy AI Conversations (completely separate from PDF chat)
+      match /aiConversations/{conversationId} {
+        allow get: if isValidId(userId) && isValidId(conversationId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(conversationId)
+          && isValidAiConversation(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(conversationId)
+          && isValidAiConversation(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'difficultyLevel', 'subjectFocus', 'messageCount', 'lastMessagePreview', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(conversationId) && isOwner(userId);
+
+        match /messages/{messageId} {
+          allow get: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId) && isOwner(userId);
+          allow list: if isOwner(userId)
+            && resource.data.userId == request.auth.uid
+            && resource.data.conversationId == conversationId;
+          allow create: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(conversationId)
+            && isValidId(messageId)
+            && isValidAiMessage(incoming(), userId, conversationId)
+            && incoming().createdAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/aiConversations/$(conversationId));
+          allow update: if false;
+          allow delete: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId) && isOwner(userId);
+        }
+      }
 
       // User Quizzes collection (owner-scoped, validated against parent document)
       match /quizzes/{quizId} {

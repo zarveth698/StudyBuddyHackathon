@@ -7,11 +7,19 @@ import {
   explainConceptSimply,
   generateAdaptiveQuizQuestions,
   generateDocumentSummaries,
+  generatePersonalizedStudyPlan,
   generateStudyFlashcards,
   gradeQuizSubmission,
   streamGroundedChat,
+  streamTutorAgentChat,
 } from './server/gemini.ts';
 import type { ExtractedPageInput } from './server/retrieval.ts';
+import {
+  formatUtcDateIso,
+  isValidIsoDate,
+  sanitizePreferredDays,
+} from './server/studyPlanner.ts';
+import { sanitizeDifficultyLevel } from './server/tutorAgent.ts';
 
 export function formatApiError(error: unknown): { status: number; message: string } {
   const raw = error instanceof Error ? error.message : String(error ?? 'Unexpected server error');
@@ -211,6 +219,116 @@ export function createApp(options?: { tokenVerifier?: TokenVerifier }) {
           title: title.trim(),
           question: question.trim().slice(0, 2000),
           history: Array.isArray(history) ? history : [],
+        },
+        res
+      );
+    } catch (error) {
+      const formatted = formatApiError(error);
+      if (!res.headersSent) {
+        res.status(formatted.status).json({ error: formatted.message });
+      } else {
+        res.write(`data: ${JSON.stringify({ type: 'error', error: formatted.message })}\n\n`);
+        res.end();
+      }
+    }
+  });
+
+  app.post('/api/study/planner/generate', authMiddleware, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const body = req.body ?? {};
+      const examDate = typeof body.examDate === 'string' ? body.examDate.trim() : '';
+      const todayIso =
+        typeof body.todayIso === 'string' && isValidIsoDate(body.todayIso.trim())
+          ? body.todayIso.trim()
+          : formatUtcDateIso(new Date());
+      const dailyStudyMinutes = Number(body.dailyStudyMinutes);
+      const preferredDays = sanitizePreferredDays(body.preferredDays);
+      const subjects = Array.isArray(body.subjects)
+        ? body.subjects
+            .map((s: unknown) => String(s || '').trim().slice(0, 120))
+            .filter(Boolean)
+            .slice(0, 20)
+        : [];
+      const documents = Array.isArray(body.documents) ? body.documents.slice(0, 12) : [];
+
+      if (!isValidIsoDate(examDate)) {
+        res.status(400).json({ error: 'A valid exam or target completion date (YYYY-MM-DD) is required.' });
+        return;
+      }
+      if (!Number.isFinite(dailyStudyMinutes) || dailyStudyMinutes < 15 || dailyStudyMinutes > 720) {
+        res.status(400).json({ error: 'Daily available study time must be between 15 and 720 minutes.' });
+        return;
+      }
+      if (subjects.length === 0 && documents.length === 0) {
+        res.status(400).json({
+          error: 'Enter at least one subject or topic (or upload a study PDF) to generate a plan.',
+        });
+        return;
+      }
+
+      const plan = await generatePersonalizedStudyPlan({
+        examDate,
+        subjects,
+        dailyStudyMinutes: Math.round(dailyStudyMinutes),
+        preferredDays,
+        studyGoals: typeof body.studyGoals === 'string' ? body.studyGoals.trim().slice(0, 1000) : '',
+        todayIso,
+        mode: body.mode === 'adapt' ? 'adapt' : 'generate',
+        reason: typeof body.reason === 'string' ? body.reason.trim().slice(0, 400) : '',
+        weakTopics: Array.isArray(body.weakTopics) ? body.weakTopics.slice(0, 25) : [],
+        masteredTopics: Array.isArray(body.masteredTopics) ? body.masteredTopics.slice(0, 25) : [],
+        recentQuizzes: Array.isArray(body.recentQuizzes) ? body.recentQuizzes.slice(0, 12) : [],
+        documents,
+        completedTasks: Array.isArray(body.completedTasks) ? body.completedTasks.slice(0, 30) : [],
+        missedTasks: Array.isArray(body.missedTasks) ? body.missedTasks.slice(0, 20) : [],
+      });
+
+      res.json(plan);
+    } catch (error) {
+      const formatted = formatApiError(error);
+      res.status(formatted.status).json({ error: formatted.message });
+    }
+  });
+
+  app.post('/api/tutor/chat', authMiddleware, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const { message, history, difficultyLevel, subjectFocus, images } = req.body ?? {};
+      const hasImages = Array.isArray(images) && images.length > 0;
+      const textMessage = typeof message === 'string' ? message.trim() : '';
+
+      if (!textMessage && !hasImages) {
+        res.status(400).json({ error: 'A message or at least one image is required to chat with Study Buddy AI.' });
+        return;
+      }
+
+      const safeImages = Array.isArray(images)
+        ? images
+            .filter(
+              (img: any) =>
+                img &&
+                typeof img.mimeType === 'string' &&
+                img.mimeType.startsWith('image/') &&
+                typeof img.dataBase64 === 'string' &&
+                img.dataBase64.length > 0
+            )
+            .slice(0, 4)
+            .map((img: any) => ({
+              name: typeof img.name === 'string' ? img.name.slice(0, 120) : 'image',
+              mimeType: String(img.mimeType).slice(0, 50),
+              dataBase64: String(img.dataBase64).slice(0, 1500000),
+            }))
+        : [];
+
+      await streamTutorAgentChat(
+        {
+          message: textMessage.slice(0, 6000),
+          history: Array.isArray(history) ? history : [],
+          difficultyLevel: sanitizeDifficultyLevel(difficultyLevel),
+          subjectFocus:
+            typeof subjectFocus === 'string' && subjectFocus.trim()
+              ? subjectFocus.trim().slice(0, 80)
+              : 'General',
+          images: safeImages,
         },
         res
       );

@@ -2,19 +2,25 @@ import {
   AlertTriangle,
   ArrowRight,
   BookOpen,
+  Bot,
+  CalendarDays,
   CheckCircle2,
   FileText,
   FileUp,
   TrendingUp,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import type { StudyDocument, StudyQuiz, StudyStudioTab, UserProfile } from '../types.ts';
+import { formatReadableDate, getLocalTodayIso } from '../services/studyPlannerHelpers.ts';
+import type { StudyDocument, StudyPlan, StudyQuiz, StudyStudioTab, UserProfile } from '../types.ts';
 
 interface DashboardViewProps {
   profile: UserProfile | null;
   documents: StudyDocument[];
   quizzes: StudyQuiz[];
+  activePlan: StudyPlan | null;
   onOpenUpload: () => void;
+  onOpenAiTutor: () => void;
+  onOpenPlanner: () => void;
   onOpenDocument: (docId: string, initialTab?: StudyStudioTab) => void;
 }
 
@@ -27,7 +33,10 @@ export function DashboardView({
   profile,
   documents,
   quizzes,
+  activePlan,
   onOpenUpload,
+  onOpenAiTutor,
+  onOpenPlanner,
   onOpenDocument,
 }: DashboardViewProps) {
   const completedQuizzes = quizzes.filter((q) => q.status === 'completed');
@@ -67,25 +76,25 @@ export function DashboardView({
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-[#242424] border border-[#383838] hover:border-[#4D4D4D] rounded-xl p-5 space-y-1 transition-colors duration-200">
-          <div className="text-xs font-medium text-[#AEB4BC]">Study Documents</div>
+          <div className="text-xs font-medium font-secondary text-[#AEB4BC]">Study Documents</div>
           <div className="text-2xl font-bold text-[#F5F5F5] font-mono tabular-nums">
             {documents.length}
           </div>
         </div>
         <div className="bg-[#242424] border border-[#383838] hover:border-[#4D4D4D] rounded-xl p-5 space-y-1 transition-colors duration-200">
-          <div className="text-xs font-medium text-[#AEB4BC]">Quizzes Completed</div>
+          <div className="text-xs font-medium font-secondary text-[#AEB4BC]">Quizzes Completed</div>
           <div className="text-2xl font-bold text-[#F5F5F5] font-mono tabular-nums">
             {completedQuizzes.length}
           </div>
         </div>
         <div className="bg-[#242424] border border-[#383838] hover:border-[#8AB4F8]/40 rounded-xl p-5 space-y-1 transition-colors duration-200">
-          <div className="text-xs font-medium text-[#AEB4BC]">Average Quiz Score</div>
+          <div className="text-xs font-medium font-secondary text-[#AEB4BC]">Average Quiz Score</div>
           <div className="text-2xl font-bold text-[#8AB4F8] font-mono tabular-nums">
             {completedQuizzes.length > 0 ? `${avgScore}%` : '—'}
           </div>
         </div>
         <div className="bg-[#242424] border border-[#383838] hover:border-[#FF9800]/50 rounded-xl p-5 space-y-1 transition-colors duration-200">
-          <div className="text-xs font-medium text-[#AEB4BC]">Weak Topics to Review</div>
+          <div className="text-xs font-medium font-secondary text-[#AEB4BC]">Weak Topics to Review</div>
           <div className="text-2xl font-bold text-[#FFC107] font-mono tabular-nums">
             {weakTopics.length}
           </div>
@@ -199,7 +208,7 @@ export function DashboardView({
                         <button
                           type="button"
                           onClick={() => onOpenDocument(q.documentId, 'quiz')}
-                          className="text-[#8AB4F8] hover:text-[#A8C7FA] font-medium hover:underline whitespace-nowrap transition-colors"
+                          className="text-[#8AB4F8] hover:text-[#A8C7FA] font-medium font-body hover:underline whitespace-nowrap transition-colors"
                         >
                           Open
                         </button>
@@ -210,6 +219,65 @@ export function DashboardView({
               </table>
             </div>
           )}
+        </section>
+      </div>
+
+      {/* Study Buddy AI + Personalized AI Study Planner Launchers */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <section className="bg-[#242424] border border-[#383838] hover:border-[#FF9800]/50 rounded-xl p-5 transition-colors duration-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1 min-w-0">
+            <h2 className="text-base font-semibold text-[#F5F5F5] font-display flex items-center gap-2">
+              <Bot className="w-4 h-4 text-[#FF9800]" />
+              Study Buddy AI Tutor
+            </h2>
+            <p className="text-xs text-[#AEB4BC]">
+              Ask academic questions, debug code, generate custom quizzes, or review concepts without uploading a PDF.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenAiTutor}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#121212] bg-brand-gradient hover:brightness-105 rounded-lg transition-all whitespace-nowrap shrink-0"
+          >
+            Chat Now
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </section>
+
+        <section className="bg-[#242424] border border-[#383838] hover:border-[#FF9800]/50 rounded-xl p-5 transition-colors duration-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          {(() => {
+            const todayIso = getLocalTodayIso();
+            const todaysTasks = (activePlan?.tasks ?? []).filter((t) => t.date === todayIso);
+            const doneToday = todaysTasks.filter((t) => t.completed).length;
+            return (
+              <>
+                <div className="space-y-1 min-w-0">
+                  <h2 className="text-base font-semibold text-[#F5F5F5] font-display flex items-center gap-2">
+                    <CalendarDays className="w-4 h-4 text-[#FF9800]" />
+                    Personalized AI Study Planner
+                  </h2>
+                  {activePlan ? (
+                    <p className="text-xs text-[#AEB4BC] font-mono tabular-nums">
+                      Target: {formatReadableDate(activePlan.examDate)} · Today: {doneToday}/
+                      {todaysTasks.length} tasks done · {activePlan.dailyStudyMinutes} min/day
+                    </p>
+                  ) : (
+                    <p className="text-xs text-[#AEB4BC]">
+                      Generate an adaptive daily &amp; weekly study schedule around your exam date and weak topics.
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenPlanner}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#FFC107] bg-[#FF9800]/15 border border-[#FF9800]/40 hover:bg-[#FF9800]/25 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                >
+                  {activePlan ? 'Open Study Planner' : 'Create Study Plan'}
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </>
+            );
+          })()}
         </section>
       </div>
 
@@ -260,7 +328,7 @@ export function DashboardView({
                     {doc.chapters.length} chapters
                   </div>
                 </div>
-                <div className="pt-3 border-t border-[#383838] flex items-center justify-between text-xs font-medium">
+                <div className="pt-3 border-t border-[#383838] flex items-center justify-between text-xs font-medium font-secondary">
                   <span className="text-[#8AB4F8] group-hover:text-[#A8C7FA] transition-colors">
                     Open Split-Screen Studio
                   </span>

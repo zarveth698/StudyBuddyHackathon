@@ -137,10 +137,10 @@ export function ChatWithPdfTab({
         {messages.length === 0 && !streamingText ? (
           <div className="bg-[#242424] border border-[#383838] rounded-xl p-8 text-center space-y-3 my-4">
             <MessageSquare className="w-7 h-7 text-[#FF9800] mx-auto" />
-            <div className="text-sm font-semibold text-[#F5F5F5]">
+            <div className="text-sm font-semibold font-secondary text-[#F5F5F5]">
               Ask anything about &ldquo;{document.title}&rdquo;
             </div>
-            <p className="text-xs text-[#AEB4BC] max-w-md mx-auto">
+            <p className="text-xs font-body text-[#AEB4BC] max-w-md mx-auto">
               Every response cites specific PDF pages. Questions outside the document are clearly flagged rather than guessed.
             </p>
             <div className="flex flex-wrap justify-center gap-2 pt-2">
@@ -152,7 +152,7 @@ export function ChatWithPdfTab({
                   key={suggestion}
                   type="button"
                   onClick={() => setQuestion(suggestion)}
-                  className="text-xs px-3 py-1.5 rounded-lg border border-[#383838] bg-[#181818] hover:border-[#8AB4F8]/50 hover:bg-[#2A2A2A] text-[#AEB4BC] hover:text-[#F5F5F5] transition-colors"
+                  className="text-xs font-body px-3 py-1.5 rounded-lg border border-[#383838] bg-[#181818] hover:border-[#8AB4F8]/50 hover:bg-[#2A2A2A] text-[#AEB4BC] hover:text-[#F5F5F5] transition-colors"
                 >
                   {suggestion}
                 </button>
@@ -166,7 +166,7 @@ export function ChatWithPdfTab({
               className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               <div
-                className={`max-w-[88%] rounded-xl px-4 py-3 text-sm leading-relaxed space-y-2 ${
+                className={`max-w-[88%] rounded-xl px-4 py-3 text-sm font-body leading-[1.65] space-y-2 ${
                   msg.role === 'user'
                     ? 'bg-[#FF9800]/15 border border-[#FF9800]/40 text-[#F5F5F5]'
                     : 'bg-[#242424] border border-[#383838] text-[#F5F5F5]'
@@ -179,7 +179,7 @@ export function ChatWithPdfTab({
                 </div>
 
                 {msg.role === 'assistant' && !msg.grounded && (
-                  <div className="pt-2 border-t border-[#383838] text-xs text-[#FFC107] font-medium">
+                  <div className="pt-2 border-t border-[#383838] text-xs text-[#FFC107] font-medium font-secondary">
                     Not found in uploaded document
                   </div>
                 )}
@@ -206,7 +206,7 @@ export function ChatWithPdfTab({
 
         {streamingText && (
           <div className="flex justify-start">
-            <div className="max-w-[88%] rounded-xl px-4 py-3 text-sm leading-relaxed bg-[#242424] border border-[#383838] text-[#F5F5F5] whitespace-pre-wrap">
+            <div className="max-w-[88%] rounded-xl px-4 py-3 text-sm font-body leading-[1.65] bg-[#242424] border border-[#383838] text-[#F5F5F5] whitespace-pre-wrap">
               {renderTextWithCitations(streamingText)}
             </div>
           </div>

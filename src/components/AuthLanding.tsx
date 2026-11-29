@@ -61,14 +61,14 @@ export function AuthLanding({ authError }: { authError?: string | null }) {
             transition={{ duration: 0.25 }}
             className="lg:col-span-6 flex flex-col justify-center space-y-6"
           >
-            <p className="text-xs font-semibold tracking-wide text-brand-gradient">
+            <p className="text-xs font-semibold tracking-wide font-secondary text-brand-gradient">
               Your Personal AI Study Assistant
             </p>
             <h1 className="text-4xl lg:text-5xl font-bold tracking-tight text-[#F5F5F5] leading-[1.12] [text-wrap:balance] font-display">
               Turn dense textbooks and lecture PDFs into{' '}
               <span className="text-brand-gradient">active mastery.</span>
             </h1>
-            <p className="text-base lg:text-lg text-[#AEB4BC] leading-relaxed max-w-xl">
+            <p className="text-base lg:text-lg text-[#AEB4BC] font-body leading-relaxed max-w-xl">
               Upload study materials once and access them from any device. Read your PDF side-by-side with AI summaries, exam topic guides, grounded Q&amp;A with page citations, adaptive quizzes, and flashcards.
             </p>
 
@@ -121,29 +121,29 @@ export function AuthLanding({ authError }: { authError?: string | null }) {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             <div className="bg-[#242424] border border-[#383838] hover:border-[#FF9800]/50 hover:bg-[#2A2A2A] rounded-xl p-6 space-y-2.5 transition-all duration-200">
               <FileText className="w-5 h-5 text-[#8AB4F8]" />
-              <h2 className="text-base font-semibold text-[#F5F5F5]">Split-Screen PDF Studio</h2>
-              <p className="text-sm text-[#AEB4BC] leading-relaxed">
+              <h2 className="text-base font-semibold font-secondary text-[#F5F5F5]">Split-Screen PDF Studio</h2>
+              <p className="text-sm text-[#AEB4BC] font-body leading-relaxed">
                 Navigate original PDF pages alongside AI tools. Click any citation to jump directly to the source page.
               </p>
             </div>
             <div className="bg-[#242424] border border-[#383838] hover:border-[#FF9800]/50 hover:bg-[#2A2A2A] rounded-xl p-6 space-y-2.5 transition-all duration-200">
               <Sparkles className="w-5 h-5 text-[#FF9800]" />
-              <h2 className="text-base font-semibold text-[#F5F5F5]">Adaptive AI Quizzes</h2>
-              <p className="text-sm text-[#AEB4BC] leading-relaxed">
+              <h2 className="text-base font-semibold font-secondary text-[#F5F5F5]">Adaptive AI Quizzes</h2>
+              <p className="text-sm text-[#AEB4BC] font-body leading-relaxed">
                 Practice MCQs, True/False, and Short Answer items with rubric-based partial credit and weak-topic focus.
               </p>
             </div>
             <div className="bg-[#242424] border border-[#383838] hover:border-[#FF9800]/50 hover:bg-[#2A2A2A] rounded-xl p-6 space-y-2.5 transition-all duration-200">
               <MessageSquare className="w-5 h-5 text-[#8AB4F8]" />
-              <h2 className="text-base font-semibold text-[#F5F5F5]">Grounded Chat with PDF</h2>
-              <p className="text-sm text-[#AEB4BC] leading-relaxed">
+              <h2 className="text-base font-semibold font-secondary text-[#F5F5F5]">Grounded Chat with PDF</h2>
+              <p className="text-sm text-[#AEB4BC] font-body leading-relaxed">
                 Ask questions answered strictly from your document with verified page references and zero guesswork.
               </p>
             </div>
             <div className="bg-[#242424] border border-[#383838] hover:border-[#FF9800]/50 hover:bg-[#2A2A2A] rounded-xl p-6 space-y-2.5 transition-all duration-200">
               <BookOpen className="w-5 h-5 text-[#FFC107]" />
-              <h2 className="text-base font-semibold text-[#F5F5F5]">Summaries &amp; Flashcards</h2>
-              <p className="text-sm text-[#AEB4BC] leading-relaxed">
+              <h2 className="text-base font-semibold font-secondary text-[#F5F5F5]">Summaries &amp; Flashcards</h2>
+              <p className="text-sm text-[#AEB4BC] font-body leading-relaxed">
                 Generate short, detailed, and chapter-wise guides, simplify tough ideas, and flip active-recall cards.
               </p>
             </div>
@@ -153,14 +153,14 @@ export function AuthLanding({ authError }: { authError?: string | null }) {
         <section id="workflow" className="mt-12 bg-[#242424] border border-[#383838] rounded-xl p-6 lg:p-8">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-1.5">
-              <h2 className="text-lg font-semibold text-[#F5F5F5]">
+              <h2 className="text-lg font-semibold font-display text-[#F5F5F5]">
                 Built for large textbooks and multi-device revision
               </h2>
-              <p className="text-sm text-[#AEB4BC]">
+              <p className="text-sm text-[#AEB4BC] font-body">
                 Up to 50 MB and 500 pages per PDF · Secured under your private Google account
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-6 text-sm text-[#F5F5F5]">
+            <div className="flex flex-wrap items-center gap-6 text-sm font-secondary font-medium text-[#F5F5F5]">
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                 Cloud Library Sync

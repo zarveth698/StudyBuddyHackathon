@@ -268,7 +268,7 @@ export function PdfPreviewPane({
                 Extracted Page {currentPage}
               </div>
             </div>
-            <div className="text-sm text-[#F5F5F5] leading-relaxed whitespace-pre-wrap">
+            <div className="text-sm font-body text-[#F5F5F5] leading-[1.65] whitespace-pre-wrap">
               {activeTextPage?.text || 'No selectable text extracted on this page.'}
             </div>
           </div>

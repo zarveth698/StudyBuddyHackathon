@@ -10,7 +10,10 @@ import type {
   QuizAnswerEntry,
   QuizDifficulty,
   QuizQuestion,
+  StudyPlanTask,
+  TutorDifficultyLevel,
   WeakTopicRecord,
+  Weekday,
 } from '../types.ts';
 import { getAuthToken } from './firebase.ts';
 
@@ -182,3 +185,139 @@ export async function streamPdfChat(params: {
 
   return { citations, grounded };
 }
+
+export async function requestPersonalizedStudyPlan(params: {
+  examDate: string;
+  subjects: string[];
+  dailyStudyMinutes: number;
+  preferredDays: Weekday[];
+  studyGoals: string;
+  todayIso: string;
+  mode: 'generate' | 'adapt';
+  reason: string;
+  weakTopics: WeakTopicRecord[];
+  masteredTopics: WeakTopicRecord[];
+  recentQuizzes: Array<{
+    documentTitle: string;
+    effectiveDifficulty: string;
+    scorePercent: number;
+    weakTopicsDetected: string[];
+    status: string;
+  }>;
+  documents: Array<{
+    id: string;
+    title: string;
+    chapters: Array<{ title: string; startPage: number; endPage: number }>;
+    importantTopics: Array<{ title: string; chapter: string; examPriority: 'high' | 'medium' }>;
+  }>;
+  completedTasks: StudyPlanTask[];
+  missedTasks: StudyPlanTask[];
+}) {
+  return postAuthedJson<{
+    title: string;
+    adaptiveSummary: string;
+    aiRecommendations: string[];
+    tasks: StudyPlanTask[];
+  }>('/api/study/planner/generate', params);
+}
+
+export async function streamTutorAgentChat(params: {
+  message: string;
+  history: Array<{ role: 'user' | 'assistant'; content: string }>;
+  difficultyLevel: TutorDifficultyLevel;
+  subjectFocus: string;
+  images?: Array<{ name?: string; mimeType: string; dataBase64: string }>;
+  onChunk: (chunk: string) => void;
+  signal?: AbortSignal;
+}): Promise<{ fullText: string; aborted?: boolean }> {
+  const token = await getAuthToken();
+  let response: Response;
+  try {
+    response = await fetch('/api/tutor/chat', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        message: params.message,
+        history: params.history,
+        difficultyLevel: params.difficultyLevel,
+        subjectFocus: params.subjectFocus,
+        images: params.images ?? [],
+      }),
+      signal: params.signal,
+    });
+  } catch (fetchErr) {
+    if (params.signal?.aborted) {
+      return { fullText: '', aborted: true };
+    }
+    throw fetchErr;
+  }
+
+  if (!response.ok || !response.body) {
+    let message = `Tutor request failed (${response.status})`;
+    try {
+      const errData = (await response.json()) as { error?: string };
+      if (errData?.error) message = errData.error;
+    } catch {
+      // ignore parse fallback
+    }
+    throw new Error(message);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let fullText = '';
+
+  try {
+    while (true) {
+      if (params.signal?.aborted) {
+        try {
+          await reader.cancel();
+        } catch {
+          // ignore
+        }
+        return { fullText, aborted: true };
+      }
+
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const payload = line.slice(6).trim();
+        if (!payload) continue;
+        const parsed = JSON.parse(payload) as {
+          type: 'chunk' | 'done' | 'error';
+          text?: string;
+          fullText?: string;
+          error?: string;
+        };
+        if (parsed.type === 'error') {
+          throw new Error(parsed.error || 'Tutor streaming error');
+        }
+        if (parsed.type === 'chunk' && parsed.text) {
+          fullText += parsed.text;
+          params.onChunk(parsed.text);
+        }
+        if (parsed.type === 'done' && parsed.fullText) {
+          fullText = parsed.fullText;
+        }
+      }
+    }
+  } catch (streamErr) {
+    if (params.signal?.aborted) {
+      return { fullText, aborted: true };
+    }
+    throw streamErr;
+  }
+
+  return { fullText, aborted: false };
+}
+
+

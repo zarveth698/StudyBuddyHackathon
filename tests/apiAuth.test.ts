@@ -41,6 +41,8 @@ test('Backend API enforces Firebase ID token verification and ownership checks',
       '/api/study/quiz/generate',
       '/api/study/quiz/grade',
       '/api/study/chat',
+      '/api/study/planner/generate',
+      '/api/tutor/chat',
     ]) {
       const res = await fetch(`${baseUrl}${endpoint}`, {
         method: 'POST',
@@ -114,5 +116,71 @@ test('Backend API enforces Firebase ID token verification and ownership checks',
       }),
     });
     assert.equal(emptyQuizTypes.status, 400);
+
+    // 7. Study Planner rejects missing subjects/documents and invalid daily minutes
+    const badPlanner = await fetch(`${baseUrl}/api/study/planner/generate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer valid_user_a',
+      },
+      body: JSON.stringify({
+        examDate: '2026-12-15',
+        subjects: [],
+        dailyStudyMinutes: 60,
+        preferredDays: ['Mon', 'Wed'],
+        documents: [],
+      }),
+    });
+    assert.equal(badPlanner.status, 400);
+
+    // 8. Study Planner rejects cross-user access
+    const crossPlanner = await fetch(`${baseUrl}/api/study/planner/generate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer valid_user_a',
+      },
+      body: JSON.stringify({
+        userId: 'user_b',
+        examDate: '2026-12-15',
+        subjects: ['Databases'],
+        dailyStudyMinutes: 60,
+        preferredDays: ['Mon', 'Wed'],
+      }),
+    });
+    assert.equal(crossPlanner.status, 403);
+
+    // 9. Study Buddy AI Tutor rejects unverified email, cross-user access, and empty messages
+    const unverifiedTutor = await fetch(`${baseUrl}/api/tutor/chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer unverified_user',
+      },
+      body: JSON.stringify({ message: 'Explain quicksort' }),
+    });
+    assert.equal(unverifiedTutor.status, 403);
+
+    const crossTutor = await fetch(`${baseUrl}/api/tutor/chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer valid_user_a',
+      },
+      body: JSON.stringify({ userId: 'user_b', message: 'Explain quicksort' }),
+    });
+    assert.equal(crossTutor.status, 403);
+
+    const emptyTutor = await fetch(`${baseUrl}/api/tutor/chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer valid_user_a',
+      },
+      body: JSON.stringify({ message: '   ', images: [] }),
+    });
+    assert.equal(emptyTutor.status, 400);
   });
 });
+

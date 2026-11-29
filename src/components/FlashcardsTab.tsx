@@ -231,15 +231,15 @@ export function FlashcardsTab({
                   }`}
                 >
                   <div className="absolute inset-0 backface-hidden bg-[#242424] border border-[#383838] group-hover:border-[#FF9800]/50 rounded-xl p-6 flex flex-col justify-between transition-colors">
-                    <div className="text-xs font-medium text-[#AEB4BC]">
+                    <div className="text-xs font-medium font-secondary text-[#AEB4BC]">
                       Question · Click card to reveal answer
                     </div>
-                    <div className="text-base sm:text-lg font-semibold text-[#F5F5F5] leading-relaxed text-center px-2">
+                    <div className="text-base sm:text-lg font-semibold font-secondary text-[#F5F5F5] leading-relaxed text-center px-2">
                       {activeCard.front}
                     </div>
-                    <div className="flex items-center justify-between text-xs text-[#AEB4BC]">
+                    <div className="flex items-center justify-between text-xs font-body text-[#AEB4BC]">
                       <span className="capitalize">Status: {activeCard.masteryStatus}</span>
-                      <span className="inline-flex items-center gap-1 text-[#FFC107]">
+                      <span className="inline-flex items-center gap-1 font-secondary font-medium text-[#FFC107]">
                         <RotateCw className="w-3.5 h-3.5" />
                         Flip
                       </span>
@@ -247,13 +247,13 @@ export function FlashcardsTab({
                   </div>
 
                   <div className="absolute inset-0 backface-hidden rotate-y-180 bg-[#1E1E1E] text-[#F5F5F5] border border-[#FF9800]/40 rounded-xl p-6 flex flex-col justify-between">
-                    <div className="text-xs font-medium text-[#FFC107]">Answer</div>
-                    <div className="text-sm sm:text-base text-[#F5F5F5] leading-relaxed text-center px-2">
+                    <div className="text-xs font-medium font-secondary text-[#FFC107]">Answer</div>
+                    <div className="text-sm sm:text-base font-body font-normal text-[#F5F5F5] leading-[1.65] text-center px-2">
                       {activeCard.back}
                     </div>
-                    <div className="flex items-center justify-between text-xs text-[#AEB4BC]">
+                    <div className="flex items-center justify-between text-xs font-body text-[#AEB4BC]">
                       <span>{activeCard.topic}</span>
-                      <span className="inline-flex items-center gap-1 text-[#8AB4F8]">
+                      <span className="inline-flex items-center gap-1 font-secondary font-medium text-[#8AB4F8]">
                         <RotateCw className="w-3.5 h-3.5" />
                         Flip back
                       </span>

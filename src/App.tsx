@@ -5,6 +5,8 @@ import { AuthLanding } from './components/AuthLanding.tsx';
 import { DashboardView } from './components/DashboardView.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
+import { StudyBuddyAiView } from './components/StudyBuddyAiView.tsx';
+import { StudyPlannerView } from './components/StudyPlannerView.tsx';
 import { StudyWorkspace } from './components/StudyWorkspace.tsx';
 import { UploadPdfModal } from './components/UploadPdfModal.tsx';
 import { auth, signOutUser } from './services/firebase.ts';
@@ -13,9 +15,16 @@ import {
   ensureUserProfile,
   subscribeDocuments,
   subscribeQuizzes,
+  subscribeStudyPlans,
   subscribeUserProfile,
 } from './services/firestoreSync.ts';
-import type { StudyDocument, StudyQuiz, StudyStudioTab, UserProfile } from './types.ts';
+import type {
+  StudyDocument,
+  StudyPlan,
+  StudyQuiz,
+  StudyStudioTab,
+  UserProfile,
+} from './types.ts';
 
 function StudyBuddyApp() {
   const [user, setUser] = useState<User | null>(null);
@@ -25,9 +34,12 @@ function StudyBuddyApp() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [documents, setDocuments] = useState<StudyDocument[]>([]);
   const [quizzes, setQuizzes] = useState<StudyQuiz[]>([]);
+  const [studyPlans, setStudyPlans] = useState<StudyPlan[]>([]);
   const [syncError, setSyncError] = useState<string | null>(null);
 
-  const [activeView, setActiveView] = useState<'dashboard' | 'document'>('dashboard');
+  const [activeView, setActiveView] = useState<'dashboard' | 'ai-tutor' | 'planner' | 'document'>(
+    'dashboard'
+  );
   const [activeDocId, setActiveDocId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<StudyStudioTab>('overview');
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -49,6 +61,7 @@ function StudyBuddyApp() {
         setProfile(null);
         setDocuments([]);
         setQuizzes([]);
+        setStudyPlans([]);
         setActiveView('dashboard');
         setActiveDocId(null);
       }
@@ -74,17 +87,28 @@ function StudyBuddyApp() {
       (q) => setQuizzes(q),
       (err) => setSyncError(err.message)
     );
+    const unsubPlans = subscribeStudyPlans(
+      user.uid,
+      (plans) => setStudyPlans(plans),
+      (err) => setSyncError(err.message)
+    );
 
     return () => {
       unsubProfile();
       unsubDocs();
       unsubQuizzes();
+      unsubPlans();
     };
   }, [user]);
 
   const activeDocument = useMemo(
     () => documents.find((d) => d.id === activeDocId) ?? null,
     [documents, activeDocId]
+  );
+
+  const activePlan = useMemo(
+    () => studyPlans.find((p) => p.status === 'active') ?? studyPlans[0] ?? null,
+    [studyPlans]
   );
 
   function handleOpenDocument(docId: string, initialTab: StudyStudioTab = 'overview') {
@@ -125,6 +149,8 @@ function StudyBuddyApp() {
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
         onSelectDashboard={() => setActiveView('dashboard')}
+        onSelectAiTutor={() => setActiveView('ai-tutor')}
+        onSelectPlanner={() => setActiveView('planner')}
         onSelectDocument={(docId) => handleOpenDocument(docId, 'overview')}
         onOpenUpload={() => setUploadOpen(true)}
         onDeleteDocument={handleDeleteDocument}
@@ -145,7 +171,11 @@ function StudyBuddyApp() {
             <div className="text-sm font-medium text-[#AEB4BC] truncate">
               {activeView === 'dashboard'
                 ? 'Overview / Progress Dashboard'
-                : `Study Studio / ${activeDocument?.title ?? 'Document'}`}
+                : activeView === 'ai-tutor'
+                  ? 'Study Buddy AI / Personal Tutor'
+                  : activeView === 'planner'
+                    ? 'Study Planner / Adaptive Schedule'
+                    : `Study Studio / ${activeDocument?.title ?? 'Document'}`}
             </div>
           </div>
 
@@ -175,12 +205,26 @@ function StudyBuddyApp() {
               activeTab={activeTab}
               onTabChange={setActiveTab}
             />
+          ) : activeView === 'ai-tutor' ? (
+            <StudyBuddyAiView uid={user.uid} profile={profile} />
+          ) : activeView === 'planner' ? (
+            <StudyPlannerView
+              uid={user.uid}
+              profile={profile}
+              documents={documents}
+              quizzes={quizzes}
+              activePlan={activePlan}
+              onOpenDocument={handleOpenDocument}
+            />
           ) : (
             <DashboardView
               profile={profile}
               documents={documents}
               quizzes={quizzes}
+              activePlan={activePlan}
               onOpenUpload={() => setUploadOpen(true)}
+              onOpenAiTutor={() => setActiveView('ai-tutor')}
+              onOpenPlanner={() => setActiveView('planner')}
               onOpenDocument={handleOpenDocument}
             />
           )}

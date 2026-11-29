@@ -298,8 +298,8 @@ export function QuizTab({
         </div>
 
         {difficulty === 'adaptive' && docWeakTopics.filter((w) => w.accuracy < 75).length > 0 && (
-          <div className="p-3 rounded-lg bg-[#FF9800]/10 border border-[#FF9800]/30 text-xs text-[#F5F5F5]">
-            <span className="font-semibold text-[#FFC107]">Adaptive Mode Active: </span>
+          <div className="p-3 rounded-lg bg-[#FF9800]/10 border border-[#FF9800]/30 text-xs font-body text-[#F5F5F5]">
+            <span className="font-semibold font-secondary text-[#FFC107]">Adaptive Mode Active: </span>
             Prioritizing weak topics (
             {docWeakTopics
               .filter((w) => w.accuracy < 75)
@@ -388,7 +388,7 @@ export function QuizTab({
               <div className="flex items-start justify-between gap-3">
                 <div className="text-xs font-medium text-[#AEB4BC]">
                   Question {idx + 1} · {q.topic} ·{' '}
-                  <span className="capitalize text-[#FFC107]">{q.type.replace('_', ' ')}</span>
+                  <span className="capitalize font-secondary text-[#FFC107]">{q.type.replace('_', ' ')}</span>
                 </div>
                 <button
                   type="button"
@@ -399,7 +399,7 @@ export function QuizTab({
                 </button>
               </div>
 
-              <p className="text-sm font-semibold text-[#F5F5F5] leading-relaxed">{q.prompt}</p>
+              <p className="text-sm font-semibold font-secondary text-[#F5F5F5] leading-relaxed">{q.prompt}</p>
 
               {q.type === 'short_answer' ? (
                 <div className="space-y-2">
@@ -463,7 +463,7 @@ export function QuizTab({
         <div className="space-y-4">
           <div className="bg-[#242424] border border-[#383838] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="text-xs font-medium text-[#AEB4BC]">
+              <div className="text-xs font-medium font-secondary text-[#AEB4BC]">
                 {activeQuiz.status === 'pending_retry'
                   ? 'Partial Grading — Action Needed'
                   : 'Quiz Completed'}
@@ -541,17 +541,17 @@ export function QuizTab({
                   </button>
                 </div>
 
-                <p className="text-sm font-semibold text-[#F5F5F5]">{q.prompt}</p>
+                <p className="text-sm font-semibold font-secondary text-[#F5F5F5] leading-relaxed">{q.prompt}</p>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-body">
                   <div className="p-3 rounded-lg bg-[#181818] border border-[#383838]">
-                    <div className="font-medium text-[#AEB4BC] mb-1">Your Answer</div>
+                    <div className="font-medium font-secondary text-[#AEB4BC] mb-1">Your Answer</div>
                     <div className="text-[#F5F5F5]">
                       {answerEntry?.answer?.trim() || 'No answer provided'}
                     </div>
                   </div>
                   <div className="p-3 rounded-lg bg-[#181818] border border-[#383838]">
-                    <div className="font-medium text-[#AEB4BC] mb-1">
+                    <div className="font-medium font-secondary text-[#AEB4BC] mb-1">
                       {q.type === 'short_answer' ? 'Reference Answer' : 'Correct Answer'}
                     </div>
                     <div className="text-[#F5F5F5]">
@@ -561,9 +561,9 @@ export function QuizTab({
                 </div>
 
                 {result && (
-                  <div className="text-xs text-[#AEB4BC] space-y-2 pt-1">
+                  <div className="text-xs font-body text-[#AEB4BC] space-y-2 pt-1 leading-relaxed">
                     <div>
-                      <span className="font-semibold text-[#F5F5F5]">Feedback: </span>
+                      <span className="font-semibold font-secondary text-[#F5F5F5]">Feedback: </span>
                       {result.feedback}
                     </div>
                     {q.type === 'short_answer' && (

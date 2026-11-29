@@ -411,6 +411,202 @@
         "dataBase64",
         "createdAt"
       ]
+    },
+    "StudyPlan": {
+      "title": "StudyPlan",
+      "description": "Personalized adaptive daily and weekly AI study schedule synced per authenticated student.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "examDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 20
+        },
+        "subjects": {
+          "type": "array",
+          "description": "Up to 20 subjects or topics entered by the student or linked from PDFs."
+        },
+        "dailyStudyMinutes": {
+          "type": "number"
+        },
+        "preferredDays": {
+          "type": "array",
+          "description": "Preferred days of week (Mon-Sun, max 7)."
+        },
+        "studyGoals": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "archived"]
+        },
+        "aiRecommendations": {
+          "type": "array",
+          "description": "Up to 10 AI recommendations tailored to quiz history and weak topics."
+        },
+        "adaptiveSummary": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "masteredTopicsSnapshot": {
+          "type": "array",
+          "description": "Mastered topics snapshot (max 30)."
+        },
+        "weakTopicsSnapshot": {
+          "type": "array",
+          "description": "Weak topics snapshot (max 30)."
+        },
+        "tasks": {
+          "type": "array",
+          "description": "Scheduled daily/weekly study tasks (max 60)."
+        },
+        "lastQuizCount": {
+          "type": "number"
+        },
+        "lastQuizSignature": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "lastAdaptedAt": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "examDate",
+        "subjects",
+        "dailyStudyMinutes",
+        "preferredDays",
+        "studyGoals",
+        "status",
+        "aiRecommendations",
+        "adaptiveSummary",
+        "masteredTopicsSnapshot",
+        "weakTopicsSnapshot",
+        "tasks",
+        "lastQuizCount",
+        "lastQuizSignature",
+        "lastAdaptedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AiConversation": {
+      "title": "AiConversation",
+      "description": "Standalone Study Buddy AI tutor conversation thread, separate from PDF chat.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "difficultyLevel": {
+          "type": "string",
+          "enum": ["auto", "beginner", "intermediate", "advanced"]
+        },
+        "subjectFocus": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "messageCount": {
+          "type": "number"
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "difficultyLevel",
+        "subjectFocus",
+        "messageCount",
+        "lastMessagePreview",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AiMessage": {
+      "title": "AiMessage",
+      "description": "Message in a standalone Study Buddy AI tutor conversation.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "conversationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30000
+        },
+        "difficultyLevel": {
+          "type": "string",
+          "enum": ["auto", "beginner", "intermediate", "advanced"]
+        },
+        "images": {
+          "type": "array",
+          "description": "Optional attached screenshot or problem images (max 5)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "conversationId",
+        "role",
+        "content",
+        "difficultyLevel",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -441,6 +637,18 @@
     "/users/{userId}/documents/{docId}/chatMessages/{messageId}": {
       "schema": { "$ref": "#/entities/ChatMessage" },
       "description": "Grounded Chat with PDF messages and page citations."
+    },
+    "/users/{userId}/studyPlans/{planId}": {
+      "schema": { "$ref": "#/entities/StudyPlan" },
+      "description": "Personalized adaptive daily/weekly study schedule and completion status."
+    },
+    "/users/{userId}/aiConversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/AiConversation" },
+      "description": "Standalone Study Buddy AI tutor conversation metadata."
+    },
+    "/users/{userId}/aiConversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/AiMessage" },
+      "description": "Messages belonging to a standalone Study Buddy AI tutor conversation."
     }
   }
 }

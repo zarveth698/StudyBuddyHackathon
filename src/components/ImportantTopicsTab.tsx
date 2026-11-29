@@ -121,7 +121,7 @@ export function ImportantTopicsTab({ document, onJumpToPage }: ImportantTopicsTa
                   <div className="text-xs text-[#AEB4BC]">
                     {categoryLabels[item.category]} · {item.chapter}
                     {item.examPriority === 'high' ? (
-                      <span className="text-[#FFC107]"> · High Yield</span>
+                      <span className="text-[#FFC107] font-secondary font-medium"> · High Yield</span>
                     ) : null}
                   </div>
                   <h3 className="text-sm font-semibold text-[#F5F5F5]">{item.title}</h3>
@@ -135,10 +135,10 @@ export function ImportantTopicsTab({ document, onJumpToPage }: ImportantTopicsTa
                 </button>
               </div>
               <p
-                className={`text-sm leading-relaxed ${
+                className={`text-sm leading-[1.65] ${
                   item.category === 'formula'
                     ? 'font-mono text-xs bg-[#181818] border border-[#383838] rounded-lg p-3 text-[#FFC107]'
-                    : 'text-[#AEB4BC]'
+                    : 'font-body text-[#AEB4BC]'
                 }`}
               >
                 {item.content}

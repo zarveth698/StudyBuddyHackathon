@@ -1,5 +1,7 @@
 import {
   BarChart3,
+  Bot,
+  CalendarDays,
   FileText,
   GraduationCap,
   LogOut,
@@ -14,11 +16,13 @@ import type { StudyDocument, UserProfile } from '../types.ts';
 interface SidebarProps {
   profile: UserProfile | null;
   documents: StudyDocument[];
-  activeView: 'dashboard' | 'document';
+  activeView: 'dashboard' | 'ai-tutor' | 'planner' | 'document';
   activeDocId: string | null;
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onSelectDashboard: () => void;
+  onSelectAiTutor: () => void;
+  onSelectPlanner: () => void;
   onSelectDocument: (docId: string) => void;
   onOpenUpload: () => void;
   onDeleteDocument: (doc: StudyDocument) => Promise<void>;
@@ -38,6 +42,8 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
   onSelectDashboard,
+  onSelectAiTutor,
+  onSelectPlanner,
   onSelectDocument,
   onOpenUpload,
   onDeleteDocument,
@@ -107,7 +113,7 @@ export function Sidebar({
             onSelectDashboard();
             onCloseMobile();
           }}
-          className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-lg border transition-all duration-150 whitespace-nowrap ${
+          className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium font-body rounded-lg border transition-all duration-150 whitespace-nowrap ${
             activeView === 'dashboard'
               ? 'bg-[#242424] border-[#FF9800]/40 text-[#FFC107]'
               : 'border-transparent text-[#AEB4BC] hover:bg-[#242424] hover:text-[#F5F5F5]'
@@ -119,6 +125,46 @@ export function Sidebar({
             }`}
           />
           Progress Dashboard
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            onSelectAiTutor();
+            onCloseMobile();
+          }}
+          className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium font-body rounded-lg border transition-all duration-150 whitespace-nowrap ${
+            activeView === 'ai-tutor'
+              ? 'bg-[#242424] border-[#FF9800]/40 text-[#FFC107]'
+              : 'border-transparent text-[#AEB4BC] hover:bg-[#242424] hover:text-[#F5F5F5]'
+          }`}
+        >
+          <Bot
+            className={`w-4 h-4 shrink-0 ${
+              activeView === 'ai-tutor' ? 'text-[#FF9800]' : 'text-[#AEB4BC]'
+            }`}
+          />
+          Study Buddy AI
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            onSelectPlanner();
+            onCloseMobile();
+          }}
+          className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium font-body rounded-lg border transition-all duration-150 whitespace-nowrap ${
+            activeView === 'planner'
+              ? 'bg-[#242424] border-[#FF9800]/40 text-[#FFC107]'
+              : 'border-transparent text-[#AEB4BC] hover:bg-[#242424] hover:text-[#F5F5F5]'
+          }`}
+        >
+          <CalendarDays
+            className={`w-4 h-4 shrink-0 ${
+              activeView === 'planner' ? 'text-[#FF9800]' : 'text-[#AEB4BC]'
+            }`}
+          />
+          Study Planner
         </button>
       </div>
 
@@ -137,7 +183,7 @@ export function Sidebar({
       </div>
 
       <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
-        <div className="px-2 py-1 text-[11px] font-medium text-[#AEB4BC] flex items-center justify-between">
+        <div className="px-2 py-1 text-[11px] font-semibold font-secondary tracking-wide text-[#AEB4BC] flex items-center justify-between">
           <span>Study Library</span>
           <span className="font-mono tabular-nums">{documents.length}</span>
         </div>
@@ -170,7 +216,7 @@ export function Sidebar({
                       onSelectDocument(doc.id);
                       onCloseMobile();
                     }}
-                    className="flex-1 text-left min-w-0 flex items-start gap-2.5"
+                    className="flex-1 text-left min-w-0 flex items-start gap-2.5 font-body"
                   >
                     <FileText
                       className={`w-4 h-4 mt-0.5 shrink-0 ${

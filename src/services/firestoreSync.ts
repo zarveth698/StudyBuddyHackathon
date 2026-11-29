@@ -16,6 +16,9 @@ import {
 } from 'firebase/firestore';
 import { deleteObject, getBytes, ref, uploadBytesResumable } from 'firebase/storage';
 import type {
+  AiChatMessage,
+  AiConversation,
+  AttachedImageItem,
   ChapterSummary,
   ChatMessageItem,
   CitationRef,
@@ -30,9 +33,13 @@ import type {
   QuizDifficulty,
   QuizQuestion,
   StudyDocument,
+  StudyPlan,
+  StudyPlanTask,
   StudyQuiz,
+  TutorDifficultyLevel,
   UserProfile,
   WeakTopicRecord,
+  Weekday,
 } from '../types.ts';
 import { db, handleFirestoreError, OperationType, storage } from './firebase.ts';
 import { getCachedPdfBytes, removeCachedPdfBytes, setCachedPdfBytes } from './pdfCache.ts';
@@ -871,3 +878,341 @@ export async function deleteStudyDocumentFull(uid: string, docItem: StudyDocumen
     handleFirestoreError(error, OperationType.DELETE, docPath);
   }
 }
+
+export function subscribeStudyPlans(
+  uid: string,
+  onData: (plans: StudyPlan[]) => void,
+  onError: (err: Error) => void
+) {
+  const path = `users/${uid}/studyPlans`;
+  const q = query(
+    collection(db, 'users', uid, 'studyPlans'),
+    where('userId', '==', uid),
+    orderBy('updatedAt', 'desc')
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items = snapshot.docs.map((d) => ({
+        ...(d.data() as Omit<StudyPlan, 'id'>),
+        id: d.id,
+      }));
+      onData(items);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+function sanitizeTasksForFirestore(tasks: StudyPlanTask[]): StudyPlanTask[] {
+  return tasks.slice(0, 60).map((t) => ({
+    id: String(t.id).slice(0, 80),
+    date: String(t.date).slice(0, 20),
+    dayOfWeek: t.dayOfWeek,
+    topic: String(t.topic).slice(0, 160),
+    subject: String(t.subject).slice(0, 100),
+    activityType: t.activityType,
+    durationMinutes: Math.max(5, Math.min(240, Math.round(Number(t.durationMinutes) || 30))),
+    priority: t.priority,
+    completed: Boolean(t.completed),
+    completedAt: String(t.completedAt || '').slice(0, 60),
+    documentId: String(t.documentId || '').slice(0, 128),
+    chapterRef: String(t.chapterRef || '').slice(0, 80),
+    notes: String(t.notes || '').slice(0, 300),
+  }));
+}
+
+export async function createStudyPlanRecord(params: {
+  uid: string;
+  planId: string;
+  title: string;
+  examDate: string;
+  subjects: string[];
+  dailyStudyMinutes: number;
+  preferredDays: Weekday[];
+  studyGoals: string;
+  aiRecommendations: string[];
+  adaptiveSummary: string;
+  masteredTopicsSnapshot: string[];
+  weakTopicsSnapshot: string[];
+  tasks: StudyPlanTask[];
+  lastQuizCount: number;
+  lastQuizSignature: string;
+  lastAdaptedAt: string;
+}) {
+  const path = `users/${params.uid}/studyPlans/${params.planId}`;
+  try {
+    await setDoc(doc(db, 'users', params.uid, 'studyPlans', params.planId), {
+      userId: params.uid,
+      title: params.title.slice(0, 200),
+      examDate: params.examDate.slice(0, 20),
+      subjects: params.subjects.slice(0, 20).map((s) => s.slice(0, 120)),
+      dailyStudyMinutes: Math.max(15, Math.min(720, Math.round(params.dailyStudyMinutes))),
+      preferredDays: params.preferredDays.slice(0, 7),
+      studyGoals: params.studyGoals.slice(0, 1000),
+      status: 'active',
+      aiRecommendations: params.aiRecommendations.slice(0, 10).map((r) => r.slice(0, 300)),
+      adaptiveSummary: params.adaptiveSummary.slice(0, 1500),
+      masteredTopicsSnapshot: params.masteredTopicsSnapshot.slice(0, 30).map((m) => m.slice(0, 120)),
+      weakTopicsSnapshot: params.weakTopicsSnapshot.slice(0, 30).map((w) => w.slice(0, 120)),
+      tasks: sanitizeTasksForFirestore(params.tasks),
+      lastQuizCount: Math.max(0, Math.round(params.lastQuizCount)),
+      lastQuizSignature: params.lastQuizSignature.slice(0, 300),
+      lastAdaptedAt: params.lastAdaptedAt.slice(0, 60),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateStudyPlanSchedule(params: {
+  uid: string;
+  planId: string;
+  title: string;
+  examDate: string;
+  subjects: string[];
+  dailyStudyMinutes: number;
+  preferredDays: Weekday[];
+  studyGoals: string;
+  aiRecommendations: string[];
+  adaptiveSummary: string;
+  masteredTopicsSnapshot: string[];
+  weakTopicsSnapshot: string[];
+  tasks: StudyPlanTask[];
+  lastQuizCount: number;
+  lastQuizSignature: string;
+  lastAdaptedAt: string;
+}) {
+  const path = `users/${params.uid}/studyPlans/${params.planId}`;
+  try {
+    await updateDoc(doc(db, 'users', params.uid, 'studyPlans', params.planId), {
+      title: params.title.slice(0, 200),
+      examDate: params.examDate.slice(0, 20),
+      subjects: params.subjects.slice(0, 20).map((s) => s.slice(0, 120)),
+      dailyStudyMinutes: Math.max(15, Math.min(720, Math.round(params.dailyStudyMinutes))),
+      preferredDays: params.preferredDays.slice(0, 7),
+      studyGoals: params.studyGoals.slice(0, 1000),
+      aiRecommendations: params.aiRecommendations.slice(0, 10).map((r) => r.slice(0, 300)),
+      adaptiveSummary: params.adaptiveSummary.slice(0, 1500),
+      masteredTopicsSnapshot: params.masteredTopicsSnapshot.slice(0, 30).map((m) => m.slice(0, 120)),
+      weakTopicsSnapshot: params.weakTopicsSnapshot.slice(0, 30).map((w) => w.slice(0, 120)),
+      tasks: sanitizeTasksForFirestore(params.tasks),
+      lastQuizCount: Math.max(0, Math.round(params.lastQuizCount)),
+      lastQuizSignature: params.lastQuizSignature.slice(0, 300),
+      lastAdaptedAt: params.lastAdaptedAt.slice(0, 60),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateStudyPlanTasks(
+  uid: string,
+  planId: string,
+  tasks: StudyPlanTask[]
+) {
+  const path = `users/${uid}/studyPlans/${planId}`;
+  try {
+    await updateDoc(doc(db, 'users', uid, 'studyPlans', planId), {
+      tasks: sanitizeTasksForFirestore(tasks),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteStudyPlanRecord(uid: string, planId: string) {
+  const path = `users/${uid}/studyPlans/${planId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'studyPlans', planId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export function subscribeAiConversations(
+  uid: string,
+  onData: (conversations: AiConversation[]) => void,
+  onError: (err: Error) => void
+) {
+  const path = `users/${uid}/aiConversations`;
+  const q = query(
+    collection(db, 'users', uid, 'aiConversations'),
+    where('userId', '==', uid),
+    orderBy('updatedAt', 'desc')
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items = snapshot.docs.map((d) => ({
+        ...(d.data() as Omit<AiConversation, 'id'>),
+        id: d.id,
+      }));
+      onData(items);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export function subscribeAiMessages(
+  uid: string,
+  conversationId: string,
+  onData: (messages: AiChatMessage[]) => void,
+  onError: (err: Error) => void
+) {
+  const path = `users/${uid}/aiConversations/${conversationId}/messages`;
+  const q = query(
+    collection(db, 'users', uid, 'aiConversations', conversationId, 'messages'),
+    where('userId', '==', uid),
+    where('conversationId', '==', conversationId),
+    orderBy('createdAt', 'asc')
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items = snapshot.docs.map((d) => ({
+        ...(d.data() as Omit<AiChatMessage, 'id'>),
+        id: d.id,
+      }));
+      onData(items);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export async function createAiConversation(params: {
+  uid: string;
+  conversationId: string;
+  title: string;
+  difficultyLevel: TutorDifficultyLevel;
+  subjectFocus: string;
+  lastMessagePreview: string;
+  messageCount?: number;
+}) {
+  const path = `users/${params.uid}/aiConversations/${params.conversationId}`;
+  try {
+    await setDoc(doc(db, 'users', params.uid, 'aiConversations', params.conversationId), {
+      userId: params.uid,
+      title: (params.title.trim() || 'Study Buddy AI Session').slice(0, 160),
+      difficultyLevel: params.difficultyLevel,
+      subjectFocus: params.subjectFocus.slice(0, 100),
+      messageCount: Math.max(0, Math.min(500, Math.round(params.messageCount ?? 0))),
+      lastMessagePreview: params.lastMessagePreview.slice(0, 240),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateAiConversationMeta(params: {
+  uid: string;
+  conversationId: string;
+  title?: string;
+  difficultyLevel?: TutorDifficultyLevel;
+  subjectFocus?: string;
+  messageCount?: number;
+  lastMessagePreview?: string;
+}) {
+  const path = `users/${params.uid}/aiConversations/${params.conversationId}`;
+  try {
+    const payload: Record<string, unknown> = {
+      updatedAt: serverTimestamp(),
+    };
+    if (typeof params.title === 'string') {
+      payload.title = (params.title.trim() || 'Study Buddy AI Session').slice(0, 160);
+    }
+    if (params.difficultyLevel !== undefined) {
+      payload.difficultyLevel = params.difficultyLevel;
+    }
+    if (typeof params.subjectFocus === 'string') {
+      payload.subjectFocus = params.subjectFocus.slice(0, 100);
+    }
+    if (typeof params.messageCount === 'number') {
+      payload.messageCount = Math.max(0, Math.min(500, Math.round(params.messageCount)));
+    }
+    if (typeof params.lastMessagePreview === 'string') {
+      payload.lastMessagePreview = params.lastMessagePreview.slice(0, 240);
+    }
+    await updateDoc(doc(db, 'users', params.uid, 'aiConversations', params.conversationId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function saveAiMessage(params: {
+  uid: string;
+  conversationId: string;
+  messageId: string;
+  role: 'user' | 'assistant';
+  content: string;
+  difficultyLevel: TutorDifficultyLevel;
+  images?: AttachedImageItem[];
+}) {
+  const path = `users/${params.uid}/aiConversations/${params.conversationId}/messages/${params.messageId}`;
+  try {
+    const docData: Record<string, unknown> = {
+      userId: params.uid,
+      conversationId: params.conversationId,
+      role: params.role,
+      content: (params.content.trim() || ' ').slice(0, 30000),
+      difficultyLevel: params.difficultyLevel,
+      createdAt: serverTimestamp(),
+    };
+    if (Array.isArray(params.images) && params.images.length > 0) {
+      docData.images = params.images.slice(0, 5).map((img) => ({
+        name: String(img.name || 'image').slice(0, 120),
+        mimeType: String(img.mimeType || 'image/jpeg').slice(0, 50),
+        dataBase64: String(img.dataBase64 || '').slice(0, 500000),
+      }));
+    }
+    await setDoc(
+      doc(db, 'users', params.uid, 'aiConversations', params.conversationId, 'messages', params.messageId),
+      docData
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteAiConversationFull(uid: string, conversationId: string) {
+  const convPath = `users/${uid}/aiConversations/${conversationId}`;
+  try {
+    const msgQ = query(
+      collection(db, 'users', uid, 'aiConversations', conversationId, 'messages'),
+      where('userId', '==', uid),
+      where('conversationId', '==', conversationId)
+    );
+    const snap = await getDocs(msgQ);
+    for (const d of snap.docs) {
+      await deleteDoc(d.ref);
+    }
+    await deleteDoc(doc(db, 'users', uid, 'aiConversations', conversationId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, convPath);
+  }
+}
+
+
